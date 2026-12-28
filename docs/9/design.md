@@ -177,4 +177,4 @@ tasks:
 4. Look at the neck below Key and Tempo. Drag the window from wide to very narrow and back, and scroll the neck when it is narrow. Click and hover on it, and try Tab and the arrow keys.
 5. Say anything that looks or feels wrong. Left-handed and other fret counts cannot be reached in the app and are covered by tests only.
 
-## Status: DRAFT
+## Status: APPROVED
