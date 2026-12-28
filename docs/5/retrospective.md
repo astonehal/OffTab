@@ -22,17 +22,17 @@ Files are in `.claude/skills/react-issue-sdlc/`.
 
 | # | File | Change | Rationale | Disposition |
 |---|------|--------|-----------|-------------|
-| 1 | `references/phase4-testing.md` | Pure logic skips the browser tester and the repeat runs | Contradiction in the reference | proposed |
-| 2 | `references/phase5-review.md` | Update and commit every doc a fix made out of date before re-review | Recurred (#2, #5) | proposed |
-| 3 | `references/phase2-design.md` | A change the user chose when asked needs no second gate | Unclear rule | proposed |
-| 4 | `references/project.md` | Add the spelled-notes decision | Later issues build on it | proposed |
-| 5 | `references/project.md` | Correct the `typecheck` row | The script changed in this issue | proposed |
+| 1 | `references/phase4-testing.md` | Pure logic skips the browser tester and the repeat runs | Contradiction in the reference | applied |
+| 2 | `references/phase5-review.md` | Update and commit every doc a fix made out of date before re-review | Recurred (#2, #5) | applied |
+| 3 | `references/phase2-design.md` | A change the user chose when asked needs no second gate | Unclear rule | applied |
+| 4 | `references/project.md` | Add the spelled-notes decision | Later issues build on it | applied |
+| 5 | `references/project.md` | Correct the `typecheck` row | The script changed in this issue | applied |
 
 Considered and not proposed: a design rule that a check forbidding something lists the ways it
 could be broken (one issue only so far); a rule about `cd` (happened once, no harm).
 
 ## Skill changes applied
 
-None yet.
+All five rows above, in the `docs(skill)` commit of this issue.
 
-## Status: DRAFT
+## Status: APPROVED
