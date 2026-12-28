@@ -178,6 +178,52 @@ test('issue 4 AC20: a failed request offers to try again and keeps focus in the 
   expect(screen.queryByText('70 BPM')).not.toBeNull();
 });
 
+const fretboard = () => screen.queryByRole('img', { name: /fretboard/ });
+
+test('issue 9 AC5: an opened track shows the default fretboard below the key and tempo', async () => {
+  answer = () => folderOf('', [audio('song.mp3'), sidecar('song.json', meta('A', 'major', 96))]);
+  show('/practice?track=song.mp3');
+  await settled();
+
+  const image = screen.getByRole('img', {
+    name: 'Guitar fretboard, 6 strings, 22 frets, right-handed',
+  });
+  for (const text of ['A major', '96 BPM']) {
+    const fact = screen.getByText(text);
+    expect(fact.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+});
+
+test('issue 9 AC5: no fretboard without a track or while it loads', () => {
+  show('/practice');
+  expect(fretboard()).toBeNull();
+
+  show('/practice?track=song.mp3');
+  expect(loading()).not.toBeNull();
+  expect(fretboard()).toBeNull();
+});
+
+test.each<[string, TrackListing]>([
+  ['missing', folderOf('', [])],
+  ['without a sidecar', folderOf('', [audio('song.mp3')])],
+  ['invalid', folderOf('', [audio('song.mp3'), sidecar('song.json', {})])],
+])('issue 9 AC5: no fretboard when the track is %s', async (_, listing) => {
+  answer = () => listing;
+  show('/practice?track=song.mp3');
+  await settled();
+
+  expect(libraryLink()).not.toBeNull();
+  expect(fretboard()).toBeNull();
+});
+
+test('issue 9 AC5: no fretboard when the request fails', async () => {
+  show('/practice?track=song.mp3');
+  await act(async () => latest().fail());
+
+  expect(screen.queryByRole('alert')).not.toBeNull();
+  expect(fretboard()).toBeNull();
+});
+
 test('issue 4 AC18: unmounting aborts the request', () => {
   const { unmount } = show('/practice?track=song.mp3');
   expect(latest().signal.aborted).toBe(false);

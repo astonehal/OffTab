@@ -6,8 +6,9 @@ result.
 ## Procedure
 
 1. Launch `react-e2e-tester` with the ACs, architecture notes and task table.
-2. It writes Playwright specs in `e2e/` driving the UI as a user would, runs them, and reports
-   per AC.
+2. It audits any spec Phase 3 wrote, looking for wrong behaviour each AC clause's test would
+   still pass, then strengthens or adds specs in `e2e/` driving the UI as a user would, runs
+   them, and reports per AC.
 3. A failure is a real defect or a test bug; say which, with evidence. Do not record a failure
    as a known limitation without the user's agreement.
    Call a cause known only if you can trigger the failure at will or show the mechanism;

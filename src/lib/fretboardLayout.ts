@@ -1,0 +1,56 @@
+import { DEFAULT_FRET_RANGE, HIGHEST_FRET, STANDARD_TUNING } from './theory/fretboard';
+
+export type Orientation = 'right-handed' | 'left-handed';
+
+export const NECK_HEIGHT = 200;
+export const DEFAULT_FRET_COUNT: number = DEFAULT_FRET_RANGE.last;
+export const STRING_COUNT: number = STANDARD_TUNING.length;
+
+/** Margin at each end, as a fraction of the width, so the nut and last wire are not clipped. */
+const MARGIN = 0.01;
+const TOP_STRING_Y = 20;
+const STRING_GAP = 32;
+const MIDDLE_Y = NECK_HEIGHT / 2;
+
+/** Undefined when fretCount is a whole number from 1 to HIGHEST_FRET, else the message to show. */
+export function fretCountProblem(fretCount: number): string | undefined {
+  if (Number.isInteger(fretCount) && fretCount >= 1 && fretCount <= HIGHEST_FRET) return undefined;
+  return `Cannot draw a fretboard with ${fretCount} frets. Use a whole number from 1 to ${HIGHEST_FRET}.`;
+}
+
+/** Horizontal positions are fractions 0..1 of the drawing width, already mirrored. 0 is the nut. */
+export function wireX(fret: number, fretCount: number, orientation: Orientation): number {
+  const fromLeft = MARGIN + ((1 - 2 * MARGIN) * fret) / fretCount;
+  return orientation === 'left-handed' ? 1 - fromLeft : fromLeft;
+}
+
+/** Halfway between the wires bounding `fret`, from 1 to fretCount. */
+export function fretCentreX(fret: number, fretCount: number, orientation: Orientation): number {
+  return (wireX(fret - 1, fretCount, orientation) + wireX(fret, fretCount, orientation)) / 2;
+}
+
+/** Pixels from the top. String 1 is high E. */
+export function stringY(string: number): number {
+  return TOP_STRING_Y + (string - 1) * STRING_GAP;
+}
+
+/** Pixels, from 1 for string 1 to 3.5 for string 6. */
+export function stringWidth(string: number): number {
+  return 1 + (string - 1) * 0.5;
+}
+
+/** One entry per dot, so a double-dot fret appears twice. */
+export function markers(fretCount: number): { fret: number; y: number }[] {
+  const dots: { fret: number; y: number }[] = [];
+  for (let fret = 1; fret <= fretCount; fret++) {
+    const inOctave = fret % 12;
+    if ([3, 5, 7, 9].includes(inOctave)) {
+      dots.push({ fret, y: MIDDLE_Y });
+    } else if (inOctave === 0) {
+      // Between strings 2 and 3, and between strings 4 and 5.
+      dots.push({ fret, y: (stringY(2) + stringY(3)) / 2 });
+      dots.push({ fret, y: (stringY(4) + stringY(5)) / 2 });
+    }
+  }
+  return dots;
+}

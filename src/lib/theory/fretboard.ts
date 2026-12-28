@@ -35,7 +35,7 @@ export interface PositionOptions {
   readonly tuning?: Tuning; // default STANDARD_TUNING
 }
 
-const HIGHEST_FRET = 36;
+export const HIGHEST_FRET = 36;
 
 /** E2 A2 D3 G3 B3 E4. Frozen, notes included. */
 export const STANDARD_TUNING: readonly OctaveNote[] = Object.freeze(
