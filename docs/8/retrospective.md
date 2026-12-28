@@ -13,10 +13,12 @@
 
 | # | File | Change | Rationale | Disposition |
 |---|------|--------|-----------|-------------|
-| 1 | `references/project.md`, "Scales for a key" row | Also list the diatonic scales (major key: major, major pentatonic; minor key: natural minor, minor pentatonic) | Later issues read this row; it omits approved scales | pending |
+| 1 | `references/project.md`, "Scales for a key" row | Also list the diatonic scales (major key: major, major pentatonic; minor key: natural minor, minor pentatonic) | Later issues read this row; it omits approved scales | applied |
 
 No process rule needs to change.
 
 ## Skill changes applied
 
-## Status: DRAFT
+Change 1, in its own commit.
+
+## Status: APPROVED
