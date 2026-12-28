@@ -106,4 +106,4 @@ later note analysis build on it.
 7. For two notes without octaves, should the interval always be measured upward, with a lowered
    same letter counted as a diminished octave (C to Cb, AC7)? Recommended: yes.
 
-## Status: DRAFT
+## Status: APPROVED
