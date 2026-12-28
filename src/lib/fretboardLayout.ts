@@ -62,6 +62,11 @@ export function stringWidth(string: number): number {
   return 1 + (string - 1) * 0.5;
 }
 
+/** The frets that have a position marker, each once. */
+export function markerFrets(fretCount: number): number[] {
+  return [...new Set(markers(fretCount).map((marker) => marker.fret))];
+}
+
 /** One entry per dot, so a double-dot fret appears twice. */
 export function markers(fretCount: number): { fret: number; y: number }[] {
   const dots: { fret: number; y: number }[] = [];

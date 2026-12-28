@@ -4,6 +4,7 @@ import {
   dotX,
   fretCentreX,
   fretCountProblem,
+  markerFrets,
   markers,
   minNeckWidth,
   NECK_HEIGHT,
@@ -189,4 +190,13 @@ test.each([1, 22, 36])('issue 10 AC7: left-handed dots on %i frets are mirrored'
   for (const fret of [0, ...upTo(count)]) {
     expect(dotX(fret, count, 'left-handed')).toBeCloseTo(1 - dotX(fret, count, 'right-handed'), 10);
   }
+});
+
+test.each<[number, number[]]>([
+  [1, []],
+  [12, [3, 5, 7, 9, 12]],
+  [22, [3, 5, 7, 9, 12, 15, 17, 19, 21]],
+  [36, [3, 5, 7, 9, 12, 15, 17, 19, 21, 24, 27, 29, 31, 33, 36]],
+])('issue 10 AC16: %i frets number each marked fret once', (count, frets) => {
+  expect(markerFrets(count)).toEqual(frets);
 });

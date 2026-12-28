@@ -411,9 +411,22 @@ a.row:hover {
   direction: rtl;
 }
 
-.fretboard {
+.fretboard,
+.fretboard-numbers {
   display: block;
   direction: ltr;
+}
+
+/* Like the labels below, not text to select or point at. */
+.fretboard-numbers {
+  pointer-events: none;
+  user-select: none;
+}
+
+.fretboard-numbers text {
+  fill: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .fretboard-neck {

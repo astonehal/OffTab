@@ -5,6 +5,7 @@ import {
   dotX,
   fretCentreX,
   fretCountProblem,
+  markerFrets,
   markers,
   minNeckWidth,
   NECK_HEIGHT,
@@ -21,6 +22,7 @@ const NUT_TOP = 10;
 const NUT_HEIGHT = NECK_HEIGHT - 2 * NUT_TOP;
 const WIRE_WIDTH = 2;
 const MARKER_RADIUS = 6;
+const NUMBERS_HEIGHT = 20;
 
 const DOT_RADIUS = DOT_SIZE / 2;
 const DOT_CORNER = 4;
@@ -95,6 +97,26 @@ export function Fretboard({
         orientation === 'left-handed' ? 'fretboard-scroll left-handed' : 'fretboard-scroll'
       }
     >
+      {/* Hidden: the neck is one image, and loose numbers would not say what they count. */}
+      <svg
+        className="fretboard-numbers"
+        width="100%"
+        height={NUMBERS_HEIGHT}
+        aria-hidden="true"
+        style={{ minWidth: minNeckWidth(fretCount) }}
+      >
+        {markerFrets(fretCount).map((fret) => (
+          <text
+            key={fret}
+            x={percent(fretCentreX(fret, fretCount, orientation))}
+            y={NUMBERS_HEIGHT / 2}
+            textAnchor="middle"
+            dominantBaseline="central"
+          >
+            {fret}
+          </text>
+        ))}
+      </svg>
       <svg
         className="fretboard"
         width="100%"

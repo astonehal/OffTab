@@ -111,7 +111,7 @@ test('issue 9 AC2: left-handed puts the nut on the right and mirrors the frets a
 
 test('issue 9 AC3: it is a 200 px SVG placed by percentages, with one size of round dot', () => {
   const { container } = show();
-  const svg = container.querySelector('svg')!;
+  const svg = container.querySelector('svg.fretboard')!;
   const neck = parts(container);
 
   expect(svg.getAttribute('height')).toBe('200');
@@ -124,10 +124,11 @@ test('issue 9 AC3: it is a 200 px SVG placed by percentages, with one size of ro
   expect(Math.max(...neck.wires)).toBeCloseTo(99, 6);
 });
 
-test('issue 9 AC4: it shows no text and has no controls', () => {
+test('issue 9 AC4: the neck shows no text and has no controls', () => {
   const { container } = show();
 
-  expect(container.textContent).toBe('');
+  // The fret numbers of issue 10 are above the neck, not in it.
+  expect(screen.getByRole('img').textContent).toBe('');
   expect(container.querySelector('button, input, select, textarea, a, [tabindex]')).toBeNull();
 });
 
@@ -387,7 +388,8 @@ test('issue 10 AC11: with no root and scale there are no dots and no message', (
 
   expect(screen.getAllByRole('img')).toHaveLength(1);
   expect(noteDots(container)).toEqual([]);
-  expect(container.textContent).toBe('');
+  expect(container.querySelector('.message')).toBeNull();
+  expect(screen.getByRole('img').textContent).toBe('');
   // Positive control: a selection does add dots to the same neck.
   rerender(<Fretboard selection={C_MAJOR} />);
   expect(noteDots(container).length).toBeGreaterThan(0);
@@ -443,3 +445,66 @@ test('issue 10 AC13: one image, named with the scale, and the name follows the s
     `${name}C Major: C, D, E, F, G, A, B; root C`,
   );
 });
+
+const fretNumbers = (container: HTMLElement) =>
+  [...container.querySelectorAll('svg.fretboard-numbers text')].map((text) => ({
+    fret: text.textContent,
+    x: percent(text, 'x'),
+    element: text,
+  }));
+
+// On 12 frets the nut is at 34/640 (5.3125%) and the last wire at 99%, so fret n is centred at
+// 5.3125 + (n - 0.5) * 93.6875 / 12 percent; left-handed is 100 less that.
+test.each<['right-handed' | 'left-handed', number[]]>([
+  ['right-handed', [24.8307, 40.4453, 56.0599, 71.6745, 95.0964]],
+  ['left-handed', [75.1693, 59.5547, 43.9401, 28.3255, 4.9036]],
+])(
+  'issue 10 AC16: %s numbers 3, 5, 7, 9 and 12 are centred over their frets',
+  (orientation, xs) => {
+    const numbers = fretNumbers(show({ fretCount: 12, orientation }).container);
+
+    expect(numbers.map((number) => number.fret)).toEqual(['3', '5', '7', '9', '12']);
+    numbers.forEach((number, index) => {
+      expect(number.x).toBeCloseTo(xs[index], 3);
+      expect(number.element.getAttribute('text-anchor')).toBe('middle');
+      expect(number.element.closest('[transform]')).toBeNull();
+    });
+  },
+);
+
+test.each<[number, string]>([
+  [1, ''],
+  [22, '3 5 7 9 12 15 17 19 21'],
+  [36, '3 5 7 9 12 15 17 19 21 24 27 29 31 33 36'],
+])('issue 10 AC16: %i frets are numbered "%s", with or without a scale', (fretCount, frets) => {
+  const written = (container: HTMLElement) =>
+    fretNumbers(container)
+      .map((number) => number.fret)
+      .join(' ');
+  const { container, rerender } = show({ fretCount });
+  expect(written(container)).toBe(frets);
+
+  rerender(<Fretboard fretCount={fretCount} selection={C_MAJOR} />);
+
+  expect(written(container)).toBe(frets);
+});
+
+test.each([
+  [22, '640px'],
+  [36, '962px'],
+])(
+  'issue 10 AC16: the numbers of %i frets are above the neck, in its scroll box, as wide as it',
+  (fretCount, width) => {
+    const { container } = show({ fretCount });
+    const neck = screen.getByRole('img');
+    const numbers = container.querySelector<SVGSVGElement>('svg.fretboard-numbers');
+
+    expect(numbers).not.toBeNull();
+    expect(numbers!.nextElementSibling).toBe(neck);
+    expect(numbers!.parentElement!.classList).toContain('fretboard-scroll');
+    expect(numbers!.getAttribute('width')).toBe('100%');
+    expect(numbers!.style.minWidth).toBe(width);
+    expect(numbers!.getAttribute('aria-hidden')).toBe('true');
+    expect(neck.getAttribute('height')).toBe('200');
+  },
+);
