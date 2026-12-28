@@ -120,4 +120,4 @@ markers. "Fret count" and "right-handed" mean what they do in #9.
 7. Should a screen reader get the scale name, its notes and the root, but not every position
    (AC13)? Recommended: yes. A list of around 100 positions would not be usable.
 
-## Status: DRAFT
+## Status: APPROVED
