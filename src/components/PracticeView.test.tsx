@@ -186,7 +186,7 @@ test('issue 9 AC5: an opened track shows the default fretboard below the key and
   await settled();
 
   const image = screen.getByRole('img', {
-    name: 'Guitar fretboard, 6 strings, 22 frets, right-handed',
+    name: 'Guitar fretboard, 6 strings, 22 frets, right-handed, showing A Major: A, B, C#, D, E, F#, G#; root A',
   });
   for (const text of ['A major', '96 BPM']) {
     const fact = screen.getByText(text);
@@ -222,6 +222,33 @@ test('issue 9 AC5: no fretboard when the request fails', async () => {
 
   expect(screen.queryByRole('alert')).not.toBeNull();
   expect(fretboard()).toBeNull();
+});
+
+test.each([
+  ['C', 'major', 'C Major', 'C, D, E, F, G, A, B; root C'],
+  ['A', 'minor', 'A Natural minor (Aeolian)', 'A, B, C, D, E, F, G; root A'],
+])('issue 10 AC14: a %s %s track highlights %s', async (tonic, mode, scale, notes) => {
+  answer = () => folderOf('', [audio('song.mp3'), sidecar('song.json', meta(tonic, mode, 96))]);
+  show('/practice?track=song.mp3');
+  await settled();
+
+  const name = `Guitar fretboard, 6 strings, 22 frets, right-handed, showing ${scale}: ${notes}`;
+  expect(screen.queryByRole('img', { name })).not.toBeNull();
+});
+
+test.each([
+  ['C', 'major', 'Scale: C Major'],
+  ['A', 'minor', 'Scale: A Natural minor (Aeolian)'],
+])('issue 10 AC15: a %s %s track says "%s" above the neck', async (tonic, mode, text) => {
+  answer = () => folderOf('', [audio('song.mp3'), sidecar('song.json', meta(tonic, mode, 96))]);
+  show('/practice?track=song.mp3');
+  await settled();
+
+  // The default matcher reads the element's whole text.
+  const line = screen.getByText(text);
+  expect(
+    line.compareDocumentPosition(fretboard()!) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
 });
 
 test('issue 4 AC18: unmounting aborts the request', () => {

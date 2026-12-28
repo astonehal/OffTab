@@ -413,7 +413,6 @@ a.row:hover {
 
 .fretboard {
   display: block;
-  min-width: 640px;
   direction: ltr;
 }
 
@@ -436,4 +435,26 @@ a.row:hover {
 /* Not the accent colour, which is left for notes. */
 .fretboard-marker {
   fill: #a89fae;
+}
+
+/* The labels are not text to select or point at. */
+.fretboard-notes {
+  pointer-events: none;
+  user-select: none;
+}
+
+.fretboard-note circle {
+  fill: var(--text);
+}
+
+/* The root differs in shape as well as colour. */
+.fretboard-note rect {
+  fill: var(--accent);
+}
+
+.fretboard-note text {
+  fill: var(--on-accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }

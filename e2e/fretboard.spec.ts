@@ -23,6 +23,8 @@ const test = base.extend<{ expectedErrors: RegExp[] }>({
 });
 
 const NAME = 'Guitar fretboard, 6 strings, 22 frets, right-handed';
+/** The name in the Practice view for the A major track these tests open (issue 10 AC13, AC14). */
+const TRACK_NAME = `${NAME}, showing A Major: A, B, C#, D, E, F#, G#; root A`;
 const WIDTHS = [1920, 1024, 800, 640, 360];
 /** Dots by fret up to 22 (AC1); a double dot is listed twice. */
 const DOTS_TO_22 = [3, 5, 7, 9, 12, 12, 15, 17, 19, 21];
@@ -321,7 +323,13 @@ test('issue 9 AC4: clicking and hovering change nothing, and there are no contro
   await openTrack(page, testInfo);
   const address = page.url();
   await expect(scrollBox(page).locator('button, input, select, a, title, [title]')).toHaveCount(0);
-  await expect(scrollBox(page)).toHaveText('');
+  // The only text is the note labels of issue 10: no names, no captions.
+  const otherText = await scrollBox(page).evaluate((box) => {
+    const copy = box.cloneNode(true) as Element;
+    for (const notes of copy.querySelectorAll('.fretboard-notes')) notes.remove();
+    return copy.textContent;
+  });
+  expect(otherText).toBe('');
 
   for (const width of [1024, 360]) {
     await page.setViewportSize({ width, height: 900 });
@@ -385,7 +393,7 @@ test('issue 9 AC5: the fretboard is below the key and tempo of an opened track',
   await page.getByRole('link', { name: /blues/ }).click();
 
   await expect(neck(page)).toHaveCount(1);
-  await expect(neck(page)).toHaveAccessibleName(NAME);
+  await expect(neck(page)).toHaveAccessibleName(TRACK_NAME);
   for (const fact of ['A major', '96 BPM']) {
     const above = (await page.getByText(fact, { exact: true }).boundingBox())!;
     expect(above.y + above.height).toBeLessThanOrEqual((await neck(page).boundingBox())!.y);
@@ -556,12 +564,15 @@ test('issue 9 AC10: a screen reader meets one named image, which takes no focus'
 }, testInfo) => {
   await openTrack(page, testInfo);
 
-  expect(await scrollBox(page).ariaSnapshot()).toBe(`- img "${NAME}"`);
+  // The snapshot is YAML, which quotes the whole entry because the name holds ": ".
+  expect(await scrollBox(page).ariaSnapshot()).toBe(`- 'img "${TRACK_NAME}"'`);
   // Chromium's own accessibility tree: one image, with nothing exposed inside it.
   const cdp = await page.context().newCDPSession(page);
   const { nodes } = await cdp.send('Accessibility.getFullAXTree');
   const images = nodes.filter((node) => String(node.name?.value).startsWith('Guitar fretboard'));
-  expect(images.map((node) => [node.role?.value, node.name?.value])).toEqual([['image', NAME]]);
+  expect(images.map((node) => [node.role?.value, node.name?.value])).toEqual([
+    ['image', TRACK_NAME],
+  ]);
   const inside = [...(images[0].childIds ?? [])];
   const exposed: unknown[] = [];
   for (let id = inside.pop(); id !== undefined; id = inside.pop()) {
@@ -645,11 +656,32 @@ test('issue 9 AC11: strings, wires, nut and dots stand out 3:1 from the neck', a
   await neck(page).scrollIntoViewIfNeeded();
   const drawn = await measure(page);
   const picture = await page.screenshot();
-  const [nearest] = fretPositions(drawn).slice(1);
-  const clear = (drawn.nut.x + nearest) / 2;
+  const positions = fretPositions(drawn);
+  const clear = (positions[0] + positions[1]) / 2;
   const bare = { x: clear, y: (drawn.strings[0].y + drawn.strings[1].y) / 2 };
+  // A note dot of issue 10 hides part of a string, so sample each string in the middle of a fret
+  // where it has none.
+  const notes = await neck(page).evaluate((svg) =>
+    Array.from(svg.querySelectorAll('.fretboard-note'), (note) => {
+      const { left, right, top, bottom } = note.getBoundingClientRect();
+      return { left, right, top, bottom };
+    }),
+  );
+  expect(notes.length).toBeGreaterThan(0);
+  const uncovered = (y: number) => {
+    const middles = positions.slice(1).map((x, index) => (x + positions[index]) / 2);
+    const x = middles.find(
+      (middle) =>
+        !notes.some(
+          (note) =>
+            middle >= note.left && middle <= note.right && y >= note.top && y <= note.bottom,
+        ),
+    );
+    expect(x).toBeDefined();
+    return x!;
+  };
   const across = [
-    ...drawn.strings.map((s) => ({ part: 'string', x: clear, y: s.y, dx: 0, dy: 1 })),
+    ...drawn.strings.map((s) => ({ part: 'string', x: uncovered(s.y), y: s.y, dx: 0, dy: 1 })),
     ...drawn.wires.map((w) => ({ part: 'wire', x: w.x, y: bare.y, dx: 1, dy: 0 })),
     { part: 'nut', x: drawn.nut.x, y: bare.y, dx: 1, dy: 0 },
     ...drawn.dots.map((d) => ({ part: 'dot', x: d.x, y: d.y, dx: 1, dy: 0 })),
