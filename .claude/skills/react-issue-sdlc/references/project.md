@@ -29,6 +29,7 @@ record takes, and later get fit and "catchiness" feedback.
 | Track folder | Fixed `tracks/` in the project root (git-ignored), served by the Vite dev and preview servers; no folder picker; subfolders browsable with up and root; a page refresh shows new files | user, 2026-12-24, issue #4 |
 | Note names | Spelled notes (letter plus accidental, up to double sharps and flats), not pitch numbers; C4 is middle C. Engine: `src/lib/theory/`. Details: `docs/5/requirements.md` | user, 2026-12-27, issue #5 |
 | Scale library | 12 scales; blues means minor blues; natural minor and Aeolian are one entry, no separate Ionian; melodic minor ascending only; degree labels relative to major, root `1`. Code: `src/lib/theory/scale.ts`. Details: `docs/6/requirements.md` | user, 2026-12-28, issue #6 |
+| Fretboard positions | Strings numbered 1 (high E) to 6 (low E), results listed 6 to 1 then by fret; frets 0-22 by default, settable 0-36; a note with an octave matches that pitch only, without one every octave; match by pitch, keep the spelling asked for. Details: `docs/7/requirements.md` | user, 2026-12-28, issue #7 |
 
 Record a changed or newly made decision here, with its date and issue, in the commit that approves
 the phase where it was made. A decision made between gates goes in the next commit.

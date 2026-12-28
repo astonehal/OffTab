@@ -73,4 +73,4 @@ In the examples, strings are numbered 1 (high E) to 6 (low E), fret 0 is the ope
 4. Should strings be numbered 1 (high E) to 6 (low E), as guitarists usually do, with results listed from string 6 to string 1 (AC9)? Recommended: yes.
 5. When two entries in a list are the same pitch (C# and Db), should each position be returned once, using the first entry (AC10)? Recommended: yes. No scale in the library contains such a pair.
 
-## Status: DRAFT
+## Status: APPROVED
