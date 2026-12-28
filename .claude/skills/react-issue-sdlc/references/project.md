@@ -31,6 +31,7 @@ record takes, and later get fit and "catchiness" feedback.
 | Scale library | 12 scales; blues means minor blues; natural minor and Aeolian are one entry, no separate Ionian; melodic minor ascending only; degree labels relative to major, root `1`. Code: `src/lib/theory/scale.ts`. Details: `docs/6/requirements.md` | user, 2026-12-28, issue #6 |
 | Fretboard positions | Strings numbered 1 (high E) to 6 (low E), results listed 6 to 1 then by fret; frets 0-22 by default, settable 0-36; a note with an octave matches that pitch only, without one every octave; match by pitch, keep the spelling asked for. Details: `docs/7/requirements.md` | user, 2026-12-28, issue #7 |
 | Scales for a key | Rooted on the key tonic only, marked diatonic (major key: major, major pentatonic; minor key: natural minor, minor pentatonic) or idiomatic (major key: minor pentatonic, blues, Lydian, Mixolydian; minor key: harmonic and melodic minor, blues, Dorian, Phrygian); Locrian never listed. Details: `docs/8/requirements.md` | user, 2026-12-28, issue #8 |
+| Fretboard view | Horizontal, high E on top; orientation means right- or left-handed; SVG 200 px tall, at least 640 px wide then scrolls sideways; frets equally wide; default 22, 1-36; no controls yet, shown in the Practice view. Details: `docs/9/requirements.md` | user, 2026-12-28, issue #9 |
 
 Record a changed or newly made decision here, with its date and issue, in the commit that approves
 the phase where it was made. A decision made between gates goes in the next commit.

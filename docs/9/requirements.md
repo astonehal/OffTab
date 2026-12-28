@@ -77,4 +77,4 @@ In these criteria the "fret count" is the number of the last fret drawn, counted
 7. Should all frets be equally wide, rather than narrowing towards the body as on a real guitar (AC3)? Recommended: yes. High frets stay readable once notes are drawn on them.
 8. Should strings get thicker from high E to low E (AC9)? Recommended: yes. It shows at a glance which way up the neck is.
 
-## Status: DRAFT
+## Status: APPROVED
