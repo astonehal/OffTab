@@ -229,4 +229,29 @@ tasks:
       allows only relative './' imports. Run verify.sh.
 ```
 
+## Amendment (2026-12-28): hasOctave
+
+Review finding 3. User's choice: "Add it now". `note.ts` also exports:
+
+```ts
+export function hasOctave(note: Note): note is OctaveNote;
+```
+
+It is true when the note has an `octave`. It does not check that the octave is a whole number;
+the functions that use it still do. It serves criterion 9 (a parsed note with an octave can be
+converted to MIDI without a cast). No behaviour changes.
+
+| ID | Task | Type | Depends on | Files | ACs |
+|----|------|------|------------|-------|-----|
+| T5 | `hasOctave` type guard | claude-code | T1 | `src/lib/theory/note.ts`, `note.test.ts`, `interval.ts` | 9 |
+
+```yaml
+tasks:
+  - id: T5
+    type: claude-code
+    depends_on: [T1]
+    files: [src/lib/theory/note.ts, src/lib/theory/note.test.ts, src/lib/theory/interval.ts]
+    summary: Export hasOctave and use it where the theory sources rebuild a note to narrow it.
+```
+
 ## Status: APPROVED
