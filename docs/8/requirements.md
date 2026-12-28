@@ -128,4 +128,4 @@ Outside notes of the idiomatic scales, for checking by ear:
    work with all 12 scales, so no real track is affected, and no rule is needed for scales that
    cannot be spelled. Recommended: yes.
 
-## Status: DRAFT
+## Status: APPROVED
