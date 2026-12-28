@@ -120,4 +120,4 @@ highlighting and the scale picker build on it.
    track tonic is affected: all 17 work with all 12 scales, some using double sharps or flats (for
    example D# major and Eb blues). Recommended: yes.
 
-## Status: DRAFT
+## Status: APPROVED
