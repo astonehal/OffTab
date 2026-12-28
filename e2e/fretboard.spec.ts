@@ -1,5 +1,5 @@
 import { expect, test as base, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { practiceUrl } from '../src/lib/trackPath';
+import { libraryUrl, practiceUrl } from '../src/lib/trackPath';
 import { sidecar, trackFolder } from './trackFixtures';
 
 // Every test fails on console errors and uncaught page errors. A test that breaks a request on
@@ -116,6 +116,43 @@ function fretPositions({ nut, wires }: Measured) {
   return [nut.x, ...fromNut];
 }
 
+/**
+ * AC1: the strings run level from the nut to the last wire, and the nut and wires stand upright
+ * across all six of them.
+ */
+function expectFullLengthNeck(drawn: Measured) {
+  const { nut, wires, strings } = drawn;
+  const ends = fretPositions(drawn);
+  const last = ends[ends.length - 1];
+  for (const string of strings) {
+    expect(string.height).toBe(0);
+    expect(Math.abs(string.left - Math.min(nut.x, last))).toBeLessThanOrEqual(1);
+    expect(Math.abs(string.right - Math.max(nut.x, last))).toBeLessThanOrEqual(1);
+  }
+  const ys = strings.map((string) => string.y);
+  for (const upright of [nut, ...wires]) {
+    expect(upright.top).toBeLessThan(Math.min(...ys));
+    expect(upright.bottom).toBeGreaterThan(Math.max(...ys));
+  }
+  for (const wire of wires) expect(wire.width).toBe(0);
+}
+
+/** AC2: right-handed has the nut on the left of every wire, left-handed on the right. */
+function expectNutSide({ nut, wires }: Measured, side: 'left' | 'right') {
+  for (const wire of wires) {
+    if (side === 'left') expect(wire.x).toBeGreaterThan(nut.x);
+    else expect(wire.x).toBeLessThan(nut.x);
+  }
+}
+
+/** AC9: from the top string down, each is thicker than the one above. */
+function expectThickerDownwards({ strings }: Measured) {
+  const downwards = [...strings].sort((a, b) => a.y - b.y).map((string) => string.thickness);
+  for (let index = 1; index < downwards.length; index += 1) {
+    expect(downwards[index]).toBeGreaterThan(downwards[index - 1]);
+  }
+}
+
 /** AC3: equal fret spaces, and nothing outside the drawing or cut off by the boxes around it. */
 function expectSoundGeometry(drawn: Measured) {
   const positions = fretPositions(drawn);
@@ -215,7 +252,7 @@ const changedPixels = (page: Page, first: Buffer, second: Buffer) =>
     [first.toString('base64'), second.toString('base64')],
   );
 
-test('issue 9 AC3: the neck is an SVG that keeps its shapes at every width, without a reload', async ({
+test('issue 9 AC1 AC2 AC3 AC9: the default neck is a right-handed SVG that keeps its shapes at every width, without a reload', async ({
   page,
 }, testInfo) => {
   await page.setViewportSize({ width: WIDTHS[0], height: 900 });
@@ -225,6 +262,7 @@ test('issue 9 AC3: the neck is an SVG that keeps its shapes at every width, with
     'http://www.w3.org/2000/svg',
   );
   const drawnWidths: number[] = [];
+  let firstThicknesses: number[] | undefined;
 
   // And back to wide, so that widening is seen to be followed as well as narrowing.
   for (const width of [...WIDTHS, WIDTHS[0]]) {
@@ -254,6 +292,18 @@ test('issue 9 AC3: the neck is an SVG that keeps its shapes at every width, with
       }
       for (const wire of drawn.wires) expect(Math.abs(wire.thickness - 2)).toBeLessThanOrEqual(0.5);
       expect(Math.abs(drawn.nut.width - 8)).toBeLessThanOrEqual(0.5);
+      // AC3: the same at every width, which the sizes above allow to vary by 1 px.
+      const thicknesses = [
+        ...[...strings, ...drawn.wires].map((part) => part.thickness),
+        drawn.nut.width,
+      ];
+      firstThicknesses ??= thicknesses;
+      for (const [index, thickness] of thicknesses.entries()) {
+        expect(Math.abs(thickness - firstThicknesses[index])).toBeLessThanOrEqual(0.5);
+      }
+      expectThickerDownwards(drawn);
+      expectNutSide(drawn, 'left');
+      expectFullLengthNeck(drawn);
       expectSoundGeometry(drawn);
       expect(await pageOverflow(page)).toBe(0);
       await page.screenshot({ path: testInfo.outputPath(`fretboard-${width}.png`) });
@@ -269,6 +319,7 @@ test('issue 9 AC4: clicking and hovering change nothing, and there are no contro
   page,
 }, testInfo) => {
   await openTrack(page, testInfo);
+  const address = page.url();
   await expect(scrollBox(page).locator('button, input, select, a, title, [title]')).toHaveCount(0);
   await expect(scrollBox(page)).toHaveText('');
 
@@ -298,6 +349,12 @@ test('issue 9 AC4: clicking and hovering change nothing, and there are no contro
     for (const point of points) {
       await page.mouse.move(point.x, point.y);
       expect(await changedPixels(page, before, await picture())).toBe(0);
+      // Screenshots leave out the pointer, which must not suggest there is something to click.
+      const cursor = await page.evaluate(
+        ({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)!).cursor,
+        point,
+      );
+      expect(cursor).toBe('auto');
       await page.mouse.click(point.x, point.y);
       expect(await changedPixels(page, before, await picture())).toBe(0);
     }
@@ -306,6 +363,7 @@ test('issue 9 AC4: clicking and hovering change nothing, and there are no contro
     await expect(neck(page)).toHaveAttribute('data-clicks', 'seen');
     await neck(page).evaluate((svg) => svg.removeAttribute('data-clicks'));
     expect(await scrollBox(page).innerHTML()).toBe(markup);
+    expect(page.url()).toBe(address);
     // Positive control: the pictures do show a change to one dot.
     await neck(page).evaluate((svg) => {
       svg.querySelector<SVGElement>('.fretboard-marker')!.style.fill = 'red';
@@ -320,7 +378,11 @@ test('issue 9 AC4: clicking and hovering change nothing, and there are no contro
 test('issue 9 AC5: the fretboard is below the key and tempo of an opened track', async ({
   page,
 }, testInfo) => {
-  await openTrack(page, testInfo);
+  const folder = trackFolder(testInfo);
+  folder.write('blues.mp3');
+  folder.write('blues.json', sidecar('A', 'major', 96));
+  await page.goto(libraryUrl(folder.name));
+  await page.getByRole('link', { name: /blues/ }).click();
 
   await expect(neck(page)).toHaveCount(1);
   await expect(neck(page)).toHaveAccessibleName(NAME);
@@ -339,6 +401,7 @@ test('issue 9 AC5: no fretboard without an opened track', async ({
   folder.write('good.json', sidecar('A', 'major', 96));
   folder.write('broken.mp3');
   folder.write('broken.json', '{}');
+  folder.write('bare.mp3');
 
   await page.goto('/practice');
   await expect(page.getByText('No track is selected.')).toBeVisible();
@@ -349,6 +412,11 @@ test('issue 9 AC5: no fretboard without an opened track', async ({
   await expect(neck(page)).toHaveCount(0);
 
   await page.goto(practiceUrl(`${folder.name}/broken.mp3`));
+  await expect(page.getByText(/cannot be opened/)).toBeVisible();
+  await expect(neck(page)).toHaveCount(0);
+
+  // No sidecar at all.
+  await page.goto(practiceUrl(`${folder.name}/bare.mp3`));
   await expect(page.getByText(/cannot be opened/)).toBeVisible();
   await expect(neck(page)).toHaveCount(0);
 
@@ -405,7 +473,10 @@ test('issue 9 AC6 AC2: a left-handed neck is mirrored and starts scrolled to its
 
   const narrow = await measure(page);
   expect(narrow.box.scrollWidth).toBeGreaterThan(narrow.box.clientWidth);
-  for (const wire of narrow.wires) expect(wire.x).toBeLessThan(narrow.nut.x);
+  expect(narrow.wires).toHaveLength(22);
+  expectNutSide(narrow, 'right');
+  expectFullLengthNeck(narrow);
+  expectThickerDownwards(narrow);
   expect(dotFrets(narrow)).toEqual(DOTS_TO_22);
   expectSoundGeometry(narrow);
   await expectNutInView(page);
@@ -429,7 +500,7 @@ test('issue 9 AC6 AC2: a left-handed neck is mirrored and starts scrolled to its
   await expectNutInView(page);
 });
 
-test('issue 9 AC7: 1, 24 and 36 frets draw that many wires, with dots up to the last', async ({
+test('issue 9 AC2 AC7: 1, 12, 24 and 36 frets draw that many wires, with dots up to the last', async ({
   page,
 }, testInfo) => {
   devOnly(testInfo);
@@ -437,11 +508,13 @@ test('issue 9 AC7: 1, 24 and 36 frets draw that many wires, with dots up to the 
 
   for (const [fretCount, frets, dots] of [
     [1, '1 fret', []],
+    [12, '12 frets', DOTS_TO_36.filter((fret) => fret <= 12)],
     [24, '24 frets', DOTS_TO_36.filter((fret) => fret <= 24)],
     [36, '36 frets', DOTS_TO_36],
   ] as const) {
     await test.step(frets, async () => {
-      await showInHarness(page, { fretCount });
+      // Both props given, as AC2 has it.
+      await showInHarness(page, { fretCount, orientation: 'right-handed' });
       await expect(neck(page)).toHaveAccessibleName(
         `Guitar fretboard, 6 strings, ${frets}, right-handed`,
       );
@@ -450,6 +523,8 @@ test('issue 9 AC7: 1, 24 and 36 frets draw that many wires, with dots up to the 
         const drawn = await measure(page);
         expect(drawn.wires).toHaveLength(fretCount);
         expect(dotFrets(drawn)).toEqual(dots);
+        expectNutSide(drawn, 'left');
+        expectFullLengthNeck(drawn);
         expectSoundGeometry(drawn);
       }
     });
@@ -462,7 +537,7 @@ test('issue 9 AC8: a bad fret count shows a message, and the view still works', 
   devOnly(testInfo);
   await openHarness(page);
 
-  for (const fretCount of [37, 0, 1.5]) {
+  for (const fretCount of [37, 0, -1, 1.5]) {
     await showInHarness(page, { fretCount });
     await expect(
       page.getByText(
@@ -564,4 +639,45 @@ test('issue 9 AC11: strings, wires, nut and dots stand out 3:1 from the neck', a
       expect(opaque, part).toBe(true);
     }
   }
+
+  // The same as drawn, so that nothing that covers or fades a part goes unseen: across each part,
+  // its best pixel against the bare neck.
+  await neck(page).scrollIntoViewIfNeeded();
+  const drawn = await measure(page);
+  const picture = await page.screenshot();
+  const [nearest] = fretPositions(drawn).slice(1);
+  const clear = (drawn.nut.x + nearest) / 2;
+  const bare = { x: clear, y: (drawn.strings[0].y + drawn.strings[1].y) / 2 };
+  const across = [
+    ...drawn.strings.map((s) => ({ part: 'string', x: clear, y: s.y, dx: 0, dy: 1 })),
+    ...drawn.wires.map((w) => ({ part: 'wire', x: w.x, y: bare.y, dx: 1, dy: 0 })),
+    { part: 'nut', x: drawn.nut.x, y: bare.y, dx: 1, dy: 0 },
+    ...drawn.dots.map((d) => ({ part: 'dot', x: d.x, y: d.y, dx: 1, dy: 0 })),
+  ];
+  const ratios = await page.evaluate(
+    async ({ data, bare, across }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const luminance = (x: number, y: number) => {
+        const [r, g, b] = Array.from(
+          context.getImageData(Math.floor(x), Math.floor(y), 1, 1).data.slice(0, 3),
+          (channel) => {
+            const value = channel / 255;
+            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+          },
+        );
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const background = luminance(bare.x, bare.y);
+      return across.map(({ part, x, y, dx, dy }) => {
+        const best = Math.max(...[-1, 0, 1].map((step) => luminance(x + step * dx, y + step * dy)));
+        return { part, ratio: (best + 0.05) / (background + 0.05) };
+      });
+    },
+    { data: picture.toString('base64'), bare, across },
+  );
+  for (const { part, ratio } of ratios) expect(ratio, part).toBeGreaterThanOrEqual(3);
 });
