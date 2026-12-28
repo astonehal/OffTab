@@ -17,8 +17,10 @@ No approval gate is added or removed. The file is in `.claude/skills/react-issue
 
 | # | File | Change | Rationale | Disposition |
 |---|------|--------|-----------|-------------|
-| 1 | `references/phase3-implementation.md`, TDD contract step 2 | Append: "A guard that passes from the start (an import, file-list or lint check) is proven by a temporary violation, removed before the commit." | Unproven in #7; #1 and #5 did this by choice | open |
+| 1 | `references/phase3-implementation.md`, TDD contract step 2 | Append: "A guard that passes from the start (an import, file-list or lint check) is proven by a temporary violation, removed before the commit." | Unproven in #7; #1 and #5 did this by choice | applied |
 
 ## Skill changes applied
 
-## Status: DRAFT
+Change 1, chosen by the user ("Apply it"): `references/phase3-implementation.md`, TDD contract step 2.
+
+## Status: APPROVED
