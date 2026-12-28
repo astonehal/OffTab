@@ -135,4 +135,4 @@ tasks:
       AC1-AC9 and add key.ts to the purity test's file list.
 ```
 
-## Status: DRAFT
+## Status: APPROVED
