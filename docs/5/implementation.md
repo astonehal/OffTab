@@ -8,6 +8,7 @@
 | T2 | claude-code | done | `interval.ts`, `interval.test.ts` (90 tests); 05c79de |
 | T3 | claude-code | done | `transpose.ts`, `transpose.test.ts` (85 tests); 6fc8a9a |
 | T4 | claude-code | done | `tsconfig.json`, `purity.test.ts`, `package.json` typecheck script; e4665cf |
+| T5 | claude-code | done | `hasOctave` in `note.ts`, added by amendment during review; 66341fd |
 
 Each of T1-T3 was seen to fail by assertion against a stub. T4 is a guard, so it was proven with
 temporary violations (a `document` use, an `HTMLElement` type, several forms of React import), all

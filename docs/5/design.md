@@ -254,4 +254,13 @@ tasks:
     summary: Export hasOctave and use it where the theory sources rebuild a note to narrow it.
 ```
 
+## Amendment (2026-12-28): guards after review
+
+Review rounds 1 and 2. This replaces what Verification and T4 say about the two AC15 guards:
+
+- Both guards cover subfolders and `.tsx` files, and skip `.test.ts` and `.test.tsx`.
+- A source may import by any relative path, `../` included, that stays inside
+  `src/lib/theory/`.
+- No non-test source may be a `.tsx` file, because JSX imports React without an import line.
+
 ## Status: APPROVED

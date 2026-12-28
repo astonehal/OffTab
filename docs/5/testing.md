@@ -6,23 +6,25 @@ The theory engine is pure logic with no browser API and no screen, so there are 
 specs. Each criterion is mapped to the unit tests that prove it (`src/lib/theory/`, names start
 `issue 5 AC<k>`). The existing browser tests were run to show nothing else changed.
 
+Tests added by the code review fixes (see `review.md`) are included below.
+
 | AC | Test | Reachable by the user via | Result |
 |----|------|---------------------------|--------|
 | 1 | `note.test.ts`: round trip of C, F#, Bb, F##, Bbb; each enharmonic pair; C# and D; spelling | `npm test` | pass |
 | 2 | `transpose.test.ts` (semitone and interval shifts, subtraction); `interval.test.ts` (C to E is M3, under AC7) | `npm test` | pass |
-| 3 | `transpose.test.ts`: single notes up and down with octaves; the C4, E4, G4 list | `npm test` | pass |
+| 3 | `transpose.test.ts`: single notes up and down with octaves; the C4, E4, G4 list; results carry no extra properties | `npm test` | pass |
 | 4 | Wraparound, B# and Cb, double sharps and flats, accidental limit and empty list in `transpose.test.ts` and `interval.test.ts` | `npm test` | pass |
 | 5 | `transpose.test.ts`: the four examples | `npm test` | pass |
 | 6 | `transpose.test.ts`: D# major set; a root with an octave; empty set | `npm test` | pass |
 | 7 | `interval.test.ts`: every example; round trip in `transpose.test.ts` | `npm test` | pass |
 | 8 | `interval.test.ts`: both directions and spans over an octave; round trip | `npm test` | pass |
-| 9 | `note.test.ts`: MIDI values both ways; enharmonic by pitch with octaves | `npm test` | pass |
+| 9 | `note.test.ts`: MIDI values both ways; enharmonic by pitch with octaves; `hasOctave` | `npm test` | pass |
 | 10 | `transpose.test.ts`: kept spelling at 0 and multiples of 12; sharp and flat choice | `npm test` | pass |
 | 11 | `transpose.test.ts`: order, duplicates, input unchanged; empty list under AC4 | `npm test` | pass |
 | 12 | Bad note texts, interval texts, numbers and hand-built values in all three test files | `npm test` | pass |
 | 13 | `transpose.test.ts`: G## up A1 alone, in a list and in an interval set | `npm test` | pass |
 | 14 | `note.test.ts`: all 17 sidecar tonics | `npm test` | pass |
-| 15 | `purity.test.ts` (imports) and `tsc -p src/lib/theory` in `npm run typecheck` (no DOM) | `npm test`, `npm run typecheck` | pass |
+| 15 | `purity.test.ts` (imports stay in theory, no `.tsx`, compiler covers subfolders) and `tsc -p src/lib/theory` in `npm run typecheck` (no DOM) | `npm test`, `npm run typecheck` | pass |
 
 ## Human verification
 
