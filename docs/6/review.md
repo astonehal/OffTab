@@ -27,4 +27,4 @@ RESULT commit=42265f2 dirty=0
 
 Later commits change only documents under `docs/6/`.
 
-## Status: DRAFT
+## Status: APPROVED
