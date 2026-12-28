@@ -6,8 +6,15 @@ export const NECK_HEIGHT = 200;
 export const DEFAULT_FRET_COUNT: number = DEFAULT_FRET_RANGE.last;
 export const STRING_COUNT: number = STANDARD_TUNING.length;
 
-/** Margin at each end, as a fraction of the width, so the nut and last wire are not clipped. */
+export const DOT_SIZE = 22;
+
+/** Margin after the last wire, as a fraction of the width, so it is not clipped. */
 const MARGIN = 0.01;
+/** The neck is drawn at least this wide, and wider if its frets would get too narrow for dots. */
+const MIN_NECK_WIDTH = 640;
+const MIN_WIDTH_PER_FRET = 26;
+/** Space beyond the nut for open-string dots, in pixels of a neck at its minimum width. */
+const OPEN_SPACE = 34;
 const TOP_STRING_Y = 20;
 const STRING_GAP = 32;
 const MIDDLE_Y = NECK_HEIGHT / 2;
@@ -18,15 +25,31 @@ export function fretCountProblem(fretCount: number): string | undefined {
   return `Cannot draw a fretboard with ${fretCount} frets. Use a whole number from 1 to ${HIGHEST_FRET}.`;
 }
 
+export function minNeckWidth(fretCount: number): number {
+  return Math.max(MIN_NECK_WIDTH, MIN_WIDTH_PER_FRET * (fretCount + 1));
+}
+
+/** The open-string space as a fraction of the width, so it grows in proportion with the neck. */
+const openFraction = (fretCount: number) => OPEN_SPACE / minNeckWidth(fretCount);
+
+const mirrored = (fromLeft: number, orientation: Orientation) =>
+  orientation === 'left-handed' ? 1 - fromLeft : fromLeft;
+
 /** Horizontal positions are fractions 0..1 of the drawing width, already mirrored. 0 is the nut. */
 export function wireX(fret: number, fretCount: number, orientation: Orientation): number {
-  const fromLeft = MARGIN + ((1 - 2 * MARGIN) * fret) / fretCount;
-  return orientation === 'left-handed' ? 1 - fromLeft : fromLeft;
+  const nut = openFraction(fretCount);
+  return mirrored(nut + ((1 - MARGIN - nut) * fret) / fretCount, orientation);
 }
 
 /** Halfway between the wires bounding `fret`, from 1 to fretCount. */
 export function fretCentreX(fret: number, fretCount: number, orientation: Orientation): number {
   return (wireX(fret - 1, fretCount, orientation) + wireX(fret, fretCount, orientation)) / 2;
+}
+
+/** Where a dot is centred: fret 0 is the middle of the open-string space. */
+export function dotX(fret: number, fretCount: number, orientation: Orientation): number {
+  if (fret > 0) return fretCentreX(fret, fretCount, orientation);
+  return mirrored(openFraction(fretCount) / 2, orientation);
 }
 
 /** Pixels from the top. String 1 is high E. */

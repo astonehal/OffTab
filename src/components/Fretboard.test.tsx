@@ -115,8 +115,9 @@ test('issue 9 AC3: it is a 200 px SVG placed by percentages, with one size of ro
   expect(svg.getAttribute('width')).toBe('100%');
   expect(svg.hasAttribute('viewBox')).toBe(false);
   expect(new Set(neck.dots.map((dot) => dot.r))).toEqual(new Set([6]));
-  // A margin of 1% at each end keeps the nut and the last wire inside the drawing.
-  expect(neck.nutX).toBeCloseTo(1, 6);
+  // The nut leaves 34 px of the narrowest neck, 640 px, for open strings (issue 10), and a margin
+  // of 1% keeps the last wire inside the drawing.
+  expect(neck.nutX).toBeCloseTo((34 / 640) * 100, 6);
   expect(Math.max(...neck.wires)).toBeCloseTo(99, 6);
 });
 
