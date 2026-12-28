@@ -204,9 +204,14 @@ tasks:
       Run npm run dev, open http://localhost:5173/library and click "Slow blues in A". At full
       width and in a narrow window, say whether the dots, root squares, label size, open-string
       dots (with no string behind them) and "Scale: A Major" line look right.
-  - id: T4
+  - id: T7
     type: claude-code
     depends_on: [T3]
+    files: [src/components/Fretboard.tsx, src/components/Fretboard.test.tsx, src/lib/fretboardLayout.ts, src/lib/fretboardLayout.test.ts, src/app.css, e2e/fretboard.spec.ts]
+    summary: Fret numbers above each marked fret (AC16, amendment 2026-12-28).
+  - id: T4
+    type: claude-code
+    depends_on: [T7]
     files: [e2e/highlight.spec.ts, e2e/fretboardHarness.tsx]
     summary: >
       Fail on console errors. In both projects, open C major and A minor tracks and check dots,
@@ -242,5 +247,22 @@ tasks:
    dots.
 5. Say anything that looks or feels wrong. Left-handed, other fret counts and other scales cannot
    be reached in the app and are covered by tests only.
+
+## Amendment 2026-12-28: fret numbers (AC16)
+
+Asked for at T3, in the user's words: "This looks good but I think it's difficult to tell which
+fret it is so maybe needs not just the fret markers but numbers above for each fret marker to make
+it easier to distinguish."
+
+- A second, `aria-hidden` SVG inside `.fretboard-scroll`, above the neck, with the same width and
+  minimum width. The neck SVG stays 200 px tall and its geometry does not change.
+- One `text` per distinct fret in `markers(fretCount)`, at `fretCentreX`, in `--text-muted`, about
+  12 px.
+
+| ID | Task | Type | Depends on | Files | ACs |
+|----|------|------|------------|-------|-----|
+| T7 | Fret numbers above marked frets | claude-code | T3 | `src/components/Fretboard.tsx`, its test, `src/lib/fretboardLayout.ts`, its test, `src/app.css`, `e2e/fretboard.spec.ts` | 16 |
+
+T4 now depends on T7, and also covers AC16 in the running app.
 
 ## Status: APPROVED

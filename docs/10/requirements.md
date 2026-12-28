@@ -85,6 +85,15 @@ markers. "Fret count" and "right-handed" mean what they do in #9.
     shows that key's scale.
 15. (added) Given the Practice view showing highlights, when it is read, then visible text above the
     fretboard names the root and scale, for example "Scale: A Natural minor (Aeolian)".
+16. (added, 2026-12-28) Given any fret count and orientation, when the fretboard is drawn, then
+    every fret that has a position marker (3, 5, 7, 9, 12, 15, ...) has its number above the neck,
+    centred over that fret, once per fret (one "12"). The numbers are there with or without a scale,
+    scroll with the neck, are never mirrored, have a contrast of at least 4.5:1, and are not read
+    out by a screen reader.
+
+AC16 was asked for at the early look (T3), in the user's words: "This looks good but I think it's
+difficult to tell which fret it is so maybe needs not just the fret markers but numbers above for
+each fret marker to make it easier to distinguish."
 
 ## Out of scope
 
