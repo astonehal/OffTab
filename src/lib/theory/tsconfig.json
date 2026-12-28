@@ -1,0 +1,11 @@
+{
+  "extends": "../../../tsconfig.json",
+  // "jsx": "preserve" stops the implicit React import, whose types declare empty DOM interfaces.
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": [],
+    "jsx": "preserve"
+  },
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": ["**/*.test.ts", "**/*.test.tsx"]
+}
