@@ -121,7 +121,8 @@ nav a[aria-current='page'] {
 }
 
 a:focus-visible,
-button:focus-visible {
+button:focus-visible,
+.fretboard-scroll:focus-visible {
   outline: 3px solid var(--accent-strong);
   outline-offset: 2px;
 }
@@ -388,4 +389,43 @@ a.row:hover {
 
 .panel .track-problem p {
   font-size: 0.9rem;
+}
+
+/* Below the neck's minimum width it scrolls inside this box, not the page. */
+.fretboard-scroll {
+  align-self: stretch;
+  margin-top: 1.25rem;
+  overflow-x: auto;
+}
+
+/* Starts the box scrolled to the right-hand end, where a left-handed nut is. */
+.fretboard-scroll.left-handed {
+  direction: rtl;
+}
+
+.fretboard {
+  display: block;
+  min-width: 640px;
+  direction: ltr;
+}
+
+.fretboard-neck {
+  fill: #241c19;
+}
+
+.fretboard-wire {
+  stroke: #8a8292;
+}
+
+.fretboard-nut {
+  fill: #f4f0ea;
+}
+
+.fretboard-string {
+  stroke: #cfc6b8;
+}
+
+/* Not the accent colour, which is left for notes. */
+.fretboard-marker {
+  fill: #a89fae;
 }

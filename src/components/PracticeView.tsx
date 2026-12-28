@@ -1,6 +1,7 @@
 import type { Track } from '../data/trackLibrary';
 import { errorLines, formatKey, formatTempo } from '../lib/library';
 import { libraryUrl, splitTrackPath } from '../lib/trackPath';
+import { Fretboard } from './Fretboard';
 import { PracticeIcon } from './icons';
 import { Link } from './Link';
 import { useLocation } from './navigation';
@@ -114,6 +115,7 @@ function TrackDetails({ track }: { track: Track }) {
           <dd>{formatTempo(sidecar.metadata.tempo)}</dd>
         </div>
       </dl>
+      <Fretboard />
       <p className="message">Playback comes later.</p>
     </>
   );
