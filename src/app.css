@@ -113,6 +113,14 @@ nav a:hover {
   color: var(--text);
 }
 
+/* Narrower links, so that the header does not make a 360 px window scroll sideways. */
+@media (max-width: 27rem) {
+  nav a {
+    gap: 0.35rem;
+    padding-inline: 0.5rem;
+  }
+}
+
 /* Filled pill and heavier text, so the current view does not rely on colour alone. */
 nav a[aria-current='page'] {
   background: var(--accent);
