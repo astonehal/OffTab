@@ -21,8 +21,8 @@ result.
 
 ## Issues with no UI
 
-- Pure logic with no browser API: no new specs. Map each AC to its unit test in `testing.md`, and
-  run `verify.sh`.
+- Pure logic with no browser API: skip steps 1 to 3 and 5, and the repeat runs in step 4. The
+  orchestrator maps each AC to its unit test in `testing.md` and runs `verify.sh`; no new specs.
 - Code that uses a browser API (files, storage, audio): test the browser-dependent ACs and edge
   cases in Chromium by importing the module from the dev server. If the app does not import it
   yet, skip the built-app project with a stated reason.

@@ -27,6 +27,7 @@ record takes, and later get fit and "catchiness" feedback.
 | Sidecar format | `<track>.json` beside the audio; key tonic + major or minor; tempo 20-300 BPM; chord times in seconds; strict chord symbols; unknown fields rejected. Details: `docs/3/requirements.md` | user, 2026-12-23, issue #3 |
 | Schema form | JSON Schema draft-07 in `src/data/` beside a hand-written validator; `ajv` is a development dependency, used only in tests | user, 2026-12-23, issue #3 |
 | Track folder | Fixed `tracks/` in the project root (git-ignored), served by the Vite dev and preview servers; no folder picker; subfolders browsable with up and root; a page refresh shows new files | user, 2026-12-24, issue #4 |
+| Note names | Spelled notes (letter plus accidental, up to double sharps and flats), not pitch numbers; C4 is middle C. Engine: `src/lib/theory/`. Details: `docs/5/requirements.md` | user, 2026-12-27, issue #5 |
 
 Record a changed or newly made decision here, with its date and issue, in the same commit.
 
@@ -48,7 +49,7 @@ spikes/           Throwaway research code; never imported by src/
 |---|---|
 | `dev` | Vite dev server |
 | `lint` | ESLint and the Prettier check; `npm run format` fixes formatting |
-| `typecheck` | `tsc --noEmit` over app and tests |
+| `typecheck` | `tsc --noEmit` over app and tests, then `src/lib/theory` again without DOM types |
 | `test` | Vitest, single run (not watch mode) |
 | `build` | Production build |
 | `test:e2e` | Playwright, against the dev server and the built app; its config starts both |

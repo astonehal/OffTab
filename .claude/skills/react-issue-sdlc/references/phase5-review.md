@@ -18,10 +18,12 @@ clean, then a PR.
    - A fix needing new scope: amend the design (phase 2) first.
    - Fix work goes to `react-tdd-implementer`, test-first. A fix with no covering test is
      recorded as `code-reading only`, never as tested.
-4. Commit each fix with round and finding in the message. Run `verify.sh`. If a fix changes behaviour, tests or
-   ACs, update the coverage, human verification and gaps in `testing.md` before re-review. Leave
+4. Commit each fix with round and finding in the message. Run `verify.sh`. Before re-review, update and commit every doc a fix made out
+   of date: `design.md` (by amendment), the task table in `implementation.md`, and the coverage,
+   human verification and gaps in `testing.md`. Leave
    its Verification block as the phase 4 record; later runs go in `review.md`.
-5. Re-review from round 2 on the previous round's fix commits only. Stop when a round has no
+5. Once those docs are committed, re-review from round 2 on the
+   previous round's fix and doc commits only. Stop when a round has no
    confirmed findings. After 3 rounds, if the last one changed production code, tell the user and
    offer another; from round 5 also point out the fix-creates-bug pattern.
 6. Write `review.md`, commit, push, run the gate. The gate says that approving opens a PR, and
