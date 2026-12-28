@@ -144,4 +144,4 @@ tasks:
       './scale.ts' to the expected sources in purity.test.ts. Run verify.sh.
 ```
 
-## Status: DRAFT
+## Status: APPROVED
