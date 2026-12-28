@@ -19,7 +19,8 @@ export interface TheoryError {
     | 'mixed-octaves'
     | 'unknown-scale'
     | 'invalid-fret'
-    | 'invalid-tuning';
+    | 'invalid-tuning'
+    | 'invalid-key';
   value: unknown;
   message: string;
 }

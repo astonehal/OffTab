@@ -1,35 +1,21 @@
-export const TONICS = [
-  'C',
-  'C#',
-  'Db',
-  'D',
-  'D#',
-  'Eb',
-  'E',
-  'F',
-  'F#',
-  'Gb',
-  'G',
-  'G#',
-  'Ab',
-  'A',
-  'A#',
-  'Bb',
-  'B',
-] as const;
-export const MODES = ['major', 'minor'] as const;
+import {
+  isMode,
+  isTonic,
+  MODES,
+  TONICS,
+  type Mode,
+  type Tonic,
+  type TrackKey,
+} from './theory/key.ts';
+
+export { MODES, TONICS };
+export type { Mode, Tonic, TrackKey };
 export const TEMPO_MIN = 20;
 export const TEMPO_MAX = 300;
 /** The same text as the schema's "pattern". */
 export const CHORD_PATTERN =
   '^[A-G][#b]?(m7b5|maj7|maj9|dim7|dim|aug|sus2|sus4|add9|7b9|7#9|m6|m7|m9|11|13|m|5|6|7|9)?(/[A-G][#b]?)?$';
 
-export type Tonic = (typeof TONICS)[number];
-export type Mode = (typeof MODES)[number];
-export interface TrackKey {
-  tonic: Tonic;
-  mode: Mode;
-}
 /** Lasts until the next change. `time` is in seconds from the start of the audio. */
 export interface ChordChange {
   time: number;
@@ -180,8 +166,6 @@ function rejectUnknown(
   }
 }
 
-const isTonic = (value: unknown): value is Tonic => TONICS.some((tonic) => tonic === value);
-const isMode = (value: unknown): value is Mode => MODES.some((mode) => mode === value);
 const isTempo = (value: unknown): value is number =>
   typeof value === 'number' && value >= TEMPO_MIN && value <= TEMPO_MAX;
 const isTime = (value: unknown): value is number =>
