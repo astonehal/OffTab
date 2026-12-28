@@ -23,11 +23,15 @@ function atSomeOctave(note: Note): OctaveNote {
   return { ...note, octave: note.octave ?? REFERENCE_OCTAVE };
 }
 
-/** `result`, without its octave if `source` has none. */
+/**
+ * A new note with only the letter, accidental and octave of `result`, and no octave if `source`
+ * has none. `result` may be built from the caller's note, which can carry other properties.
+ */
 function like<N extends Note>(source: N, result: OctaveNote): Shifted<N> {
-  const { letter, alter } = result;
+  const { letter, alter, octave } = result;
+  const note = source.octave === undefined ? { letter, alter } : { letter, alter, octave };
   // TypeScript cannot narrow a conditional type from the value, so assert it here.
-  return (source.octave === undefined ? { letter, alter } : result) as Shifted<N>;
+  return note as Shifted<N>;
 }
 
 /** Applies `change` to each item, stopping at the first failure. */

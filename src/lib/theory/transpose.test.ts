@@ -334,3 +334,30 @@ describe('round trip', () => {
     }
   });
 });
+
+describe('results carry only the note itself', () => {
+  // A caller's note may carry more than a note, such as where it sits on the fretboard.
+  const placed = { letter: 'C', alter: 0, octave: 4, fret: 3 } as const;
+  const unplaced = { letter: 'C', alter: 0, fret: 3 } as const;
+  const single = (result: Result<Note>) => [valueOf(result)];
+  const paths: [string, (from: Note) => Note[]][] = [
+    ['shifting by 0', (from) => single(transposeSemitones(from, 0))],
+    ['shifting by 12', (from) => single(transposeSemitones(from, 12))],
+    ['shifting by -24', (from) => single(transposeSemitones(from, -24))],
+    ['shifting by 1', (from) => single(transposeSemitones(from, 1))],
+    ['transposing by P1', (from) => single(transpose(from, interval('P1')))],
+    ['shifting a list by 0', (from) => valueOf(transposeAllSemitones([from], 0))],
+    ['shifting a list by 12', (from) => valueOf(transposeAllSemitones([from], 12))],
+    ['transposing a list by P1', (from) => valueOf(transposeAll([from], interval('P1')))],
+    ['applying intervals', (from) => valueOf(applyIntervals(from, [interval('P1')]))],
+  ];
+
+  test.each(paths)('issue 5 AC3: %s gives letter, accidental and octave only', (_name, move) => {
+    for (const result of move(placed)) {
+      expect(Object.keys(result).sort()).toStrictEqual(['alter', 'letter', 'octave']);
+    }
+    for (const result of move(unplaced)) {
+      expect(Object.keys(result).sort()).toStrictEqual(['alter', 'letter']);
+    }
+  });
+});
