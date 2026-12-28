@@ -37,9 +37,9 @@ function canHoldJsx(path: string): boolean {
 }
 
 describe('theory sources', () => {
-  test('issue 5 AC15: every theory source imports only its neighbours', () => {
+  test('issue 5 AC15, issue 6 AC12: every theory source imports only its neighbours', () => {
     expect(sources.map(([path]) => path)).toEqual(
-      expect.arrayContaining(['./note.ts', './interval.ts', './transpose.ts']),
+      expect.arrayContaining(['./note.ts', './interval.ts', './transpose.ts', './scale.ts']),
     );
     const imports = sources.flatMap(([path, source]) =>
       specifiers(source).map((specifier) => ({ path, specifier })),

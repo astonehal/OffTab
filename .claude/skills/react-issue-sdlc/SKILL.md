@@ -83,7 +83,9 @@ the changes listed under "Spikes" in the phase 2 and 3 references.
 Write the doc with a closing `## Status: DRAFT` line, commit it
 (`docs(issue-<n>): <phase> draft`), then ask with AskUserQuestion:
 
-- **Approve, continue**: set the footer to `## Status: APPROVED`, commit
+- **Approve, continue**: set the footer to `## Status: APPROVED`, add any product
+  decision that later issues depend on to the Decisions table in
+  `references/project.md`, commit both
   (`docs(issue-<n>): approve <phase>`), run any post-approval actions of that phase (Phase 5
   opens the PR), then go straight back to Step 1 in the same turn.
 - **I edited the file, use it**: re-read it, keep the edits, and present the gate again.

@@ -12,7 +12,12 @@ export type Preference = 'sharp' | 'flat';
 
 export interface TheoryError {
   kind:
-    'invalid-note' | 'invalid-interval' | 'invalid-number' | 'accidental-limit' | 'mixed-octaves';
+    | 'invalid-note'
+    | 'invalid-interval'
+    | 'invalid-number'
+    | 'accidental-limit'
+    | 'mixed-octaves'
+    | 'unknown-scale';
   value: unknown;
   message: string;
 }

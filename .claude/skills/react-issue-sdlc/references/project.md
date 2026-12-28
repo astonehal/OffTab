@@ -28,8 +28,10 @@ record takes, and later get fit and "catchiness" feedback.
 | Schema form | JSON Schema draft-07 in `src/data/` beside a hand-written validator; `ajv` is a development dependency, used only in tests | user, 2026-12-23, issue #3 |
 | Track folder | Fixed `tracks/` in the project root (git-ignored), served by the Vite dev and preview servers; no folder picker; subfolders browsable with up and root; a page refresh shows new files | user, 2026-12-24, issue #4 |
 | Note names | Spelled notes (letter plus accidental, up to double sharps and flats), not pitch numbers; C4 is middle C. Engine: `src/lib/theory/`. Details: `docs/5/requirements.md` | user, 2026-12-27, issue #5 |
+| Scale library | 12 scales; blues means minor blues; natural minor and Aeolian are one entry, no separate Ionian; melodic minor ascending only; degree labels relative to major, root `1`. Code: `src/lib/theory/scale.ts`. Details: `docs/6/requirements.md` | user, 2026-12-28, issue #6 |
 
-Record a changed or newly made decision here, with its date and issue, in the same commit.
+Record a changed or newly made decision here, with its date and issue, in the commit that approves
+the phase where it was made. A decision made between gates goes in the next commit.
 
 ## Layout
 
