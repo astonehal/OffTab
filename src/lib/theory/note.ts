@@ -26,6 +26,11 @@ export const NATURAL_PCS: readonly number[] = [0, 2, 4, 5, 7, 9, 11];
 const ACCIDENTALS = ['bb', 'b', '', '#', '##'];
 const NOTE_REGEXP = /^([A-G])(##|#|bb|b)?(0|-?[1-9]\d*)?$/;
 
+/** Narrows to a note with an octave. Whether the octave is a whole number is not checked. */
+export function hasOctave(note: Note): note is OctaveNote {
+  return note.octave !== undefined;
+}
+
 export function success<T>(value: T): Result<T> {
   return { ok: true, value };
 }
@@ -69,9 +74,9 @@ export function pitchClass(note: Note): number {
 
 /** MIDI equality if both have octaves, otherwise pitch class equality. */
 export function isEnharmonic(a: Note, b: Note): boolean {
-  if (a.octave === undefined || b.octave === undefined) return pitchClass(a) === pitchClass(b);
-  const first = noteToMidi({ ...a, octave: a.octave });
-  const second = noteToMidi({ ...b, octave: b.octave });
+  if (!hasOctave(a) || !hasOctave(b)) return pitchClass(a) === pitchClass(b);
+  const first = noteToMidi(a);
+  const second = noteToMidi(b);
   return first.ok && second.ok && first.value === second.value;
 }
 

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { TONICS } from '../sidecar.ts';
 import {
   formatNote,
+  hasOctave,
   isEnharmonic,
   isSameSpelling,
   noteFromMidi,
@@ -24,7 +25,11 @@ function errorOf<T>(result: Result<T>) {
 }
 
 const note = (text: string): Note => valueOf(parseNote(text));
-const octaveNote = (text: string): OctaveNote => note(text) as OctaveNote;
+const octaveNote = (text: string): OctaveNote => {
+  const parsed = note(text);
+  if (!hasOctave(parsed)) expect.fail(`${text} has no octave`);
+  return parsed;
+};
 
 describe('reading and writing notes', () => {
   test.each([
@@ -181,6 +186,29 @@ describe('MIDI numbers', () => {
       expect(error.message).toContain(String(octave));
     },
   );
+});
+
+describe('telling whether a note has an octave', () => {
+  test.each([
+    ['C4', true],
+    ['C0', true],
+    ['Bb-1', true],
+    ['C', false],
+    ['F##', false],
+  ])('issue 5 AC9: %s has an octave: %s', (text, expected) => {
+    expect(hasOctave(note(text))).toBe(expected);
+  });
+
+  test('issue 5 AC9: a parsed note with an octave converts to MIDI without a cast', () => {
+    const parsed = note('E2');
+    expect(hasOctave(parsed) && valueOf(noteToMidi(parsed))).toBe(40);
+  });
+
+  test('issue 5 AC9: a fractional octave counts as an octave and is still refused', () => {
+    const bad: Note = { letter: 'C', alter: 0, octave: 1.5 };
+    expect(hasOctave(bad)).toBe(true);
+    expect(hasOctave(bad) && errorOf(noteToMidi(bad)).kind).toBe('invalid-number');
+  });
 });
 
 describe('track tonics', () => {

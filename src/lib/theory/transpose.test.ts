@@ -302,8 +302,8 @@ describe('failures', () => {
   });
 
   test('issue 5 AC12: an octave that moves too far to count is a failure', () => {
-    const far: Note = { letter: 'C', alter: 0, octave: 750_599_937_895_080 };
-    expect(valueOf(noteToMidi(far as OctaveNote))).toBeGreaterThan(0);
+    const far: OctaveNote = { letter: 'C', alter: 0, octave: 750_599_937_895_080 };
+    expect(valueOf(noteToMidi(far))).toBeGreaterThan(0);
     expect(errorOf(transpose(far, interval('P15'))).kind).toBe('invalid-number');
     expect(errorOf(transposeSemitones(far, 24)).kind).toBe('invalid-number');
   });

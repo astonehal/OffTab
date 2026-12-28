@@ -1,6 +1,7 @@
 import {
   failure,
   formatNote,
+  hasOctave,
   LETTERS,
   NATURAL_PCS,
   noteToMidi,
@@ -118,12 +119,10 @@ function betweenPitches(from: OctaveNote, to: OctaveNote): Result<MeasuredInterv
 }
 
 export function intervalBetween(from: Note, to: Note): Result<MeasuredInterval> {
-  if (from.octave === undefined && to.octave === undefined) {
-    return success(betweenPitchClasses(from, to));
-  }
-  if (from.octave === undefined || to.octave === undefined) {
+  if (hasOctave(from) && hasOctave(to)) return betweenPitches(from, to);
+  if (hasOctave(from) || hasOctave(to)) {
     const names = `${formatNote(from)} and ${formatNote(to)}`;
     return failure('mixed-octaves', [from, to], `${names}: only one of them has an octave`);
   }
-  return betweenPitches({ ...from, octave: from.octave }, { ...to, octave: to.octave });
+  return success(betweenPitchClasses(from, to));
 }
