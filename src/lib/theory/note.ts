@@ -17,7 +17,9 @@ export interface TheoryError {
     | 'invalid-number'
     | 'accidental-limit'
     | 'mixed-octaves'
-    | 'unknown-scale';
+    | 'unknown-scale'
+    | 'invalid-fret'
+    | 'invalid-tuning';
   value: unknown;
   message: string;
 }
@@ -65,7 +67,7 @@ export function formatNote(note: Note): string {
 }
 
 /** Semitones above C, ignoring the octave: B# is 12 and Cb is -1. */
-function semitonesAboveC(note: Note): number {
+export function semitonesAboveC(note: Note): number {
   return NATURAL_PCS[LETTERS.indexOf(note.letter)] + note.alter;
 }
 

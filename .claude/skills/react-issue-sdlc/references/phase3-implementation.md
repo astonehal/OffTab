@@ -34,6 +34,8 @@ A documentation-only task needs no failing test; say so in its Notes.
 
 1. Write the failing test. Name it `issue <n> AC<k>: <behaviour>`.
 2. See it fail by assertion, not by a missing import: stub the new API with a wrong result first.
+   A guard that passes from the start (an import, file-list or lint check) is proven by a temporary
+   violation, removed before the commit.
 3. Write the minimum code to pass, then refactor with tests green.
 4. A test of "nothing happens" needs a positive control proving the action would otherwise have
    an effect.
