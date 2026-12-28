@@ -2,8 +2,8 @@
 
 A guitar improvisation practice app: play along to backing tracks with an interactive fretboard,
 record takes, and later get fit and "catchiness" feedback. It is at an early stage: the Library view
-lists your backing tracks, the Practice view shows a track's name, key and tempo without playing it
-yet, and the Review view is still empty.
+lists your backing tracks, the Practice view shows a track's name, key and tempo, with a fretboard
+below the key and tempo, without playing it yet, and the Review view is still empty.
 
 ## Requirements
 
