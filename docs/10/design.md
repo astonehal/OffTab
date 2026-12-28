@@ -243,4 +243,4 @@ tasks:
 5. Say anything that looks or feels wrong. Left-handed, other fret counts and other scales cannot
    be reached in the app and are covered by tests only.
 
-## Status: DRAFT
+## Status: APPROVED
