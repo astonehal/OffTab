@@ -6,6 +6,6 @@
     "types": [],
     "jsx": "preserve"
   },
-  "include": ["*.ts"],
-  "exclude": ["*.test.ts"]
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": ["**/*.test.ts", "**/*.test.tsx"]
 }
