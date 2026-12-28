@@ -31,6 +31,11 @@ function staysInside(path: string, specifier: string): boolean {
   return new URL(specifier, new URL(path, folder)).pathname.startsWith(folder.pathname);
 }
 
+/** JSX imports React without saying so, and only a .tsx file can hold it. */
+function canHoldJsx(path: string): boolean {
+  return path.endsWith('.tsx');
+}
+
 describe('theory sources', () => {
   test('issue 5 AC15: every theory source imports only its neighbours', () => {
     expect(sources.map(([path]) => path)).toEqual(
@@ -42,6 +47,11 @@ describe('theory sources', () => {
     // Proves that imports are being found at all.
     expect(imports).toContainEqual({ path: './transpose.ts', specifier: './note.ts' });
     expect(imports.filter(({ path, specifier }) => !staysInside(path, specifier))).toEqual([]);
+  });
+
+  test('issue 5 AC15: no theory source is a .tsx file', () => {
+    expect(['./a.tsx', './sub/b.tsx', './note.ts'].map(canHoldJsx)).toEqual([true, true, false]);
+    expect(sources.map(([path]) => path).filter(canHoldJsx)).toEqual([]);
   });
 
   test.each([
