@@ -14,7 +14,11 @@ result.
    otherwise write "cause not known". Investigate and try a workaround before offering it. For
    a failure seen at rate p, about 3/p clean runs are needed to suggest it is gone; with fewer,
    say "not proven gone".
-4. Run `verify.sh` on the committed tree. Run the new specs three times
+4. Run `verify.sh` on the committed tree. Reuse the last full clean run instead, quoting its
+   RESULT lines and commit, if `git status --porcelain` is empty and
+   `git diff --quiet <that commit> HEAD -- . ':(exclude)docs/<n>' ':(exclude).claude'` exits 0.
+   Exclude no other docs: a unit test reads `docs/sidecar-format.md`.
+   Run the new specs three times
    (`--repeat-each=3`) to catch flakiness.
 5. For visual ACs, capture screenshots and open them yourself before claiming a pass.
 6. Write `testing.md`, commit, push, run the gate.
@@ -22,7 +26,8 @@ result.
 ## Issues with no UI
 
 - Pure logic with no browser API: skip steps 1 to 3 and 5, and the repeat runs in step 4. The
-  orchestrator maps each AC to its unit test in `testing.md` and runs `verify.sh`; no new specs.
+  orchestrator maps each AC to its unit test in `testing.md` and applies the
+  `verify.sh` rule in step 4; no new specs.
 - Code that uses a browser API (files, storage, audio): test the browser-dependent ACs and edge
   cases in Chromium by importing the module from the dev server. If the app does not import it
   yet, skip the built-app project with a stated reason.

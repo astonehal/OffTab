@@ -30,7 +30,8 @@ record takes, and later get fit and "catchiness" feedback.
 | Note names | Spelled notes (letter plus accidental, up to double sharps and flats), not pitch numbers; C4 is middle C. Engine: `src/lib/theory/`. Details: `docs/5/requirements.md` | user, 2026-12-27, issue #5 |
 | Scale library | 12 scales; blues means minor blues; natural minor and Aeolian are one entry, no separate Ionian; melodic minor ascending only; degree labels relative to major, root `1`. Code: `src/lib/theory/scale.ts`. Details: `docs/6/requirements.md` | user, 2026-12-28, issue #6 |
 
-Record a changed or newly made decision here, with its date and issue, in the same commit.
+Record a changed or newly made decision here, with its date and issue, in the commit that approves
+the phase where it was made. A decision made between gates goes in the next commit.
 
 ## Layout
 
