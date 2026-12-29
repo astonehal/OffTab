@@ -47,8 +47,9 @@ tasks:
 ## Design rules
 
 - A stated edge-case behaviour of a browser API was run in Chromium (Node and jsdom can differ),
-  or is marked "not checked" for Phase 4 to test. A claim about the whole page (such as no
-  sideways scroll) is checked in the running app at the stated widths, not in a mock.
+  or is marked "not checked" for Phase 4 to test. A layout claim (such as where a control wraps, or no
+  sideways scroll) is checked in the running app at the stated widths, with the final styling and
+  the longest text, or is marked "not checked".
 - `human` is only for what needs the user: hearing audio, playing a guitar, judging looks or
   feel, a real microphone, or an open decision. Deciding is not executing: once decided, the
   work is `claude-code`.

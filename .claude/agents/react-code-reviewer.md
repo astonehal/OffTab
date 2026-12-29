@@ -16,4 +16,5 @@ design amendment outranks an older AC wording: report that as a document gap.
 
 For each finding give file and line, a concrete failure scenario, severity, and CONFIRMED (you
 traced it) or PLAUSIBLE. Most severe first. Use ReportFindings if available, otherwise the same
-content as markdown. Report no findings rather than padding with style preferences.
+content as markdown. Report no findings rather than padding with style preferences. End with one line each: files
+read in full, checks run, and checklist items or ACs not checked.
