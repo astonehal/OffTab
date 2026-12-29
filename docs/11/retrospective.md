@@ -12,11 +12,15 @@
 
 | # | File | Change | Rationale | Disposition |
 |---|------|--------|-----------|-------------|
-| 1 | `references/phase4-testing.md`, Browser facts | Add: Playwright turns the back/forward cache off, so a pass on Back from another site proves nothing about real Chrome; check without `--disable-back-forward-cache`, or list under Gaps | A false pass only review caught | |
-| 2 | `references/phase3-implementation.md`, Fix rules | When a fix loosens a check, show it still fails on the faintest plausible wrong result, using the app's own colours or values, and name at the gate what it now misses | The proof used an easier case than the app's hover colour | |
-| 3 | `references/phase4-testing.md`, Browser facts | Headless runs prove signal and audio-clock timing; measure a UI time limit to the updated DOM and layout, not to the next painted frame, and say so under Gaps | The old wording was too broad | |
-| 4 | `references/project.md`, "Scale highlighting" row | Delete "until the picker (#11) Practice shows the key's default scale" | Out of date; the "Scale picker" row covers it | |
+| 1 | `references/phase4-testing.md`, Browser facts | Add: Playwright turns the back/forward cache off, so a pass on Back from another site proves nothing about real Chrome; check without `--disable-back-forward-cache`, or list under Gaps | A false pass only review caught | Applied (user, 2026-12-29) |
+| 2 | `references/phase3-implementation.md`, Fix rules | When a fix loosens a check, show it still fails on the faintest plausible wrong result, using the app's own colours or values, and name at the gate what it now misses | The proof used an easier case than the app's hover colour | Applied (user, 2026-12-29) |
+| 3 | `references/phase4-testing.md`, Browser facts | Headless runs prove signal and audio-clock timing; measure a UI time limit to the updated DOM and layout, not to the next painted frame, and say so under Gaps | The old wording was too broad | Applied (user, 2026-12-29) |
+| 4 | `references/project.md`, "Scale highlighting" row | Delete "until the picker (#11) Practice shows the key's default scale" | Out of date; the "Scale picker" row covers it | Applied (user, 2026-12-29) |
 
 ## Skill changes applied
 
-## Status: DRAFT
+- `references/phase4-testing.md`: the back/forward cache fact, and how to measure a UI time limit.
+- `references/phase3-implementation.md`: proof needed when a fix loosens a check.
+- `references/project.md`: out-of-date picker line removed from "Scale highlighting".
+
+## Status: APPROVED
