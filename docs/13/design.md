@@ -273,4 +273,4 @@ tasks:
       to about 360 px and change box. If Narrator or NVDA is available, listen to a box change.
 ```
 
-## Status: DRAFT
+## Status: APPROVED
