@@ -11,12 +11,14 @@
 
 | # | File | Change | Rationale | Disposition |
 |---|------|--------|-----------|-------------|
-| 1 | `references/phase3-implementation.md`, TDD contract step 5 | The task's Notes list stand-ins and clauses not seen to fail | Phase 4 can start from the known gaps | proposed |
-| 2 | `references/phase2-design.md`, Design rules | A layout claim is checked with the final styling and longest text, or marked "not checked" | Wrong layout claims in #9 and #12 | proposed |
-| 3 | `.claude/agents/react-code-reviewer.md` | The report says what was read, run and not checked | The gate relies on clean reviews that show nothing | proposed |
+| 1 | `references/phase3-implementation.md`, TDD contract step 5 | The task's Notes list stand-ins and clauses not seen to fail | Phase 4 can start from the known gaps | applied |
+| 2 | `references/phase2-design.md`, Design rules | A layout claim is checked with the final styling and longest text, or marked "not checked" | Wrong layout claims in #9 and #12 | applied |
+| 3 | `.claude/agents/react-code-reviewer.md` | The report says what was read, run and not checked | The gate relies on clean reviews that show nothing | applied |
 
 ## Skill changes applied
 
-None yet.
+- `references/phase3-implementation.md`: TDD contract step 5 asks for stand-ins and unproven clauses in the task Notes.
+- `references/phase2-design.md`: layout claims need final styling and longest text, or "not checked".
+- `.claude/agents/react-code-reviewer.md`: the report ends with what was read, run and not checked.
 
-## Status: DRAFT
+## Status: APPROVED
