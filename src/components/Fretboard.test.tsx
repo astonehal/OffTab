@@ -1,6 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { ScaleSelection } from '../lib/fretboardNotes';
+import { parseNote } from '../lib/theory/note';
+import { findScale } from '../lib/theory/scale';
 import { Fretboard } from './Fretboard';
 
 let consoleError: ReturnType<typeof vi.spyOn>;
@@ -37,7 +40,7 @@ function parts(container: HTMLElement) {
     strings: lines
       .filter((line) => line.getAttribute('y1') === line.getAttribute('y2'))
       .sort((a, b) => number(a, 'y1') - number(b, 'y1')),
-    dots: [...container.querySelectorAll('svg circle')].map((dot) => ({
+    dots: [...container.querySelectorAll('svg circle[cx]')].map((dot) => ({
       x: percent(dot, 'cx'),
       y: number(dot, 'cy'),
       r: number(dot, 'r'),
@@ -108,22 +111,24 @@ test('issue 9 AC2: left-handed puts the nut on the right and mirrors the frets a
 
 test('issue 9 AC3: it is a 200 px SVG placed by percentages, with one size of round dot', () => {
   const { container } = show();
-  const svg = container.querySelector('svg')!;
+  const svg = container.querySelector('svg.fretboard')!;
   const neck = parts(container);
 
   expect(svg.getAttribute('height')).toBe('200');
   expect(svg.getAttribute('width')).toBe('100%');
   expect(svg.hasAttribute('viewBox')).toBe(false);
   expect(new Set(neck.dots.map((dot) => dot.r))).toEqual(new Set([6]));
-  // A margin of 1% at each end keeps the nut and the last wire inside the drawing.
-  expect(neck.nutX).toBeCloseTo(1, 6);
+  // The nut leaves 34 px of the narrowest neck, 640 px, for open strings (issue 10), and a margin
+  // of 1% keeps the last wire inside the drawing.
+  expect(neck.nutX).toBeCloseTo((34 / 640) * 100, 6);
   expect(Math.max(...neck.wires)).toBeCloseTo(99, 6);
 });
 
-test('issue 9 AC4: it shows no text and has no controls', () => {
+test('issue 9 AC4: the neck shows no text and has no controls', () => {
   const { container } = show();
 
-  expect(container.textContent).toBe('');
+  // The fret numbers of issue 10 are above the neck, not in it.
+  expect(screen.getByRole('img').textContent).toBe('');
   expect(container.querySelector('button, input, select, textarea, a, [tabindex]')).toBeNull();
 });
 
@@ -205,3 +210,301 @@ test.each<[Props, string]>([
   expect(image.hasAttribute('tabindex')).toBe(false);
   expect(image.querySelector('[role], [aria-label], [tabindex]')).toBeNull();
 });
+
+function selectionOf(root: string, id: string): ScaleSelection {
+  const note = parseNote(root);
+  const scale = findScale(id);
+  if (!note.ok || !scale.ok) throw new Error(`bad selection ${root} ${id}`);
+  return { root: note.value, scale: scale.value };
+}
+
+const C_MAJOR = selectionOf('C', 'major');
+
+/** Each note dot is a nested svg; its place is read back against the strings, nut and wires. */
+function noteDots(container: HTMLElement) {
+  const neck = parts(container);
+  const lastWire = neck.wires.reduce((far, wire) =>
+    Math.abs(wire - neck.nutX) > Math.abs(far - neck.nutX) ? wire : far,
+  );
+  return [...container.querySelectorAll('svg svg')].map((dot) => {
+    const x = percent(dot, 'x');
+    const open = Math.abs(x - lastWire) > Math.abs(neck.nutX - lastWire);
+    const string = neck.strings.findIndex((line) => number(line, 'y1') === number(dot, 'y')) + 1;
+    return {
+      x,
+      at: `${string}:${open ? 0 : fretOf(x, neck)}`,
+      label: dot.textContent,
+      root: dot.querySelector('rect') !== null,
+      element: dot,
+    };
+  });
+}
+
+const written = (container: HTMLElement) =>
+  noteDots(container)
+    .map((dot) => `${dot.at} ${dot.label}${dot.root ? ' root' : ''}`)
+    .sort();
+
+const C_MAJOR_3 = [
+  ...['6:0 E', '6:1 F', '6:3 G'],
+  ...['5:0 A', '5:2 B', '5:3 C root'],
+  ...['4:0 D', '4:2 E', '4:3 F'],
+  ...['3:0 G', '3:2 A'],
+  ...['2:0 B', '2:1 C root', '2:3 D'],
+  ...['1:0 E', '1:1 F', '1:3 G'],
+].sort();
+const A_MINOR_PENTATONIC_3 = [
+  ...['6:0 E', '6:3 G', '5:0 A root', '5:3 C', '4:0 D', '4:2 E'],
+  ...['3:0 G', '3:2 A root', '2:1 C', '2:3 D', '1:0 E', '1:3 G'],
+].sort();
+const C_MINOR_PENTATONIC_3 = [
+  ...['6:1 F', '6:3 G', '5:1 Bb', '5:3 C root', '4:1 Eb', '4:3 F'],
+  ...['3:0 G', '3:3 Bb', '2:1 C root', '1:1 F', '1:3 G'],
+].sort();
+
+test.each(['right-handed', 'left-handed'] as const)(
+  'issue 10 AC1: %s C major on 3 frets draws the 17 dots on their strings and frets',
+  (orientation) => {
+    const { container } = show({ fretCount: 3, orientation, selection: C_MAJOR });
+
+    expect(written(container)).toEqual(C_MAJOR_3);
+    // Halfway between the wires bounding the fret, counting the nut.
+    const neck = parts(container);
+    const ends = [neck.nutX, ...neck.wires].sort(
+      (a, b) => Math.abs(a - neck.nutX) - Math.abs(b - neck.nutX),
+    );
+    for (const dot of noteDots(container)) {
+      const fret = Number(dot.at.split(':')[1]);
+      if (fret > 0) expect(dot.x).toBeCloseTo((ends[fret - 1] + ends[fret]) / 2, 6);
+    }
+  },
+);
+
+test('issue 10 AC2: root dots are 22 px rounded squares, the others 22 px circles', () => {
+  const dots = noteDots(show({ fretCount: 3, selection: C_MAJOR }).container);
+  const squares = dots.filter((dot) => dot.root);
+  const circles = dots.filter((dot) => !dot.root);
+
+  expect(squares.map((dot) => dot.at).sort()).toEqual(['2:1', '5:3']);
+  expect(circles).toHaveLength(15);
+  for (const { element } of squares) {
+    const rect = element.querySelector('rect')!;
+    expect(['x', 'y', 'width', 'height'].map((name) => number(rect, name))).toEqual([
+      -11, -11, 22, 22,
+    ]);
+    expect(number(rect, 'rx')).toBeGreaterThan(0);
+    expect(element.querySelector('circle')).toBeNull();
+  }
+  for (const { element } of circles) {
+    expect(number(element.querySelector('circle')!, 'r')).toBe(11);
+  }
+});
+
+test.each([
+  ['A', A_MINOR_PENTATONIC_3],
+  ['C', C_MINOR_PENTATONIC_3],
+])('issue 10 AC3: changing C major to %s minor pentatonic leaves no old dot', (root, expected) => {
+  const { container, rerender } = show({ fretCount: 3, selection: C_MAJOR });
+  expect(written(container)).toEqual(C_MAJOR_3);
+
+  rerender(<Fretboard fretCount={3} selection={selectionOf(root, 'minor-pentatonic')} />);
+
+  expect(written(container)).toEqual(expected);
+});
+
+test('issue 10 AC5: labels are the scale spelling and are not mirrored', () => {
+  const selection = selectionOf('D#', 'harmonic-minor');
+  const { container } = show({ selection, orientation: 'left-handed' });
+  const labels = new Set(noteDots(container).map((dot) => dot.label));
+
+  expect(labels).toEqual(new Set(['D#', 'E#', 'F#', 'G#', 'A#', 'B', 'C##']));
+  expect(container.querySelector('svg [transform] text, svg text[transform]')).toBeNull();
+});
+
+test.each(['right-handed', 'left-handed'] as const)(
+  'issue 10 AC6: %s open dots are beyond the nut, which does not move when they appear',
+  (orientation) => {
+    const { container, rerender } = show({ orientation });
+    const bare = parts(container).nutX;
+
+    rerender(<Fretboard orientation={orientation} selection={C_MAJOR} />);
+    const open = noteDots(container).filter((dot) => dot.at.endsWith(':0'));
+
+    expect(parts(container).nutX).toBe(bare);
+    expect(open).toHaveLength(6);
+    for (const dot of open) {
+      if (orientation === 'right-handed') expect(dot.x).toBeLessThan(bare);
+      else expect(dot.x).toBeGreaterThan(bare);
+    }
+  },
+);
+
+test('issue 10 AC7: left-handed dots are mirrored, with string 1 still at the top', () => {
+  const right = noteDots(show({ selection: C_MAJOR }).container);
+  const left = noteDots(show({ selection: C_MAJOR, orientation: 'left-handed' }).container);
+
+  // Both ends of the neck: the open string 6 and fret 17 of string 1 play C major.
+  expect(right.map((dot) => dot.at)).toEqual(expect.arrayContaining(['6:0', '1:17']));
+  expect(left.map((dot) => dot.at)).toEqual(right.map((dot) => dot.at));
+  left.forEach((dot, index) => {
+    expect(dot.x).toBeCloseTo(100 - right[index].x, 6);
+    expect(dot.element.getAttribute('y')).toBe(right[index].element.getAttribute('y'));
+  });
+});
+
+test.each([
+  [1, '640px'],
+  [22, '640px'],
+  [24, '650px'],
+  [36, '962px'],
+])('issue 10 AC8: a neck of %i frets is at least %s wide', (fretCount, width) => {
+  show({ fretCount, selection: C_MAJOR });
+
+  expect(screen.getByRole('img').style.minWidth).toBe(width);
+});
+
+test('issue 10 AC9: the dots are drawn after the strings, wires, nut and markers', () => {
+  const { container } = show({ selection: C_MAJOR });
+  const first = container.querySelector('svg svg')!;
+  const others = container.querySelectorAll('svg.fretboard > :is(line, rect, circle)');
+
+  expect(first).not.toBeNull();
+  expect(others.length).toBeGreaterThan(30);
+  for (const other of others) {
+    expect(other.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+});
+
+test('issue 10 AC10: a root with an octave is highlighted across the whole neck', () => {
+  const withOctave = written(show({ selection: selectionOf('A2', 'natural-minor') }).container);
+  const without = written(show({ selection: selectionOf('A', 'natural-minor') }).container);
+
+  expect(withOctave).toEqual(without);
+  expect(withOctave).toContain('1:17 A root');
+});
+
+test('issue 10 AC11: with no root and scale there are no dots and no message', () => {
+  const { container, rerender } = show();
+
+  expect(screen.getAllByRole('img')).toHaveLength(1);
+  expect(noteDots(container)).toEqual([]);
+  expect(container.querySelector('.message')).toBeNull();
+  expect(screen.getByRole('img').textContent).toBe('');
+  // Positive control: a selection does add dots to the same neck.
+  rerender(<Fretboard selection={C_MAJOR} />);
+  expect(noteDots(container).length).toBeGreaterThan(0);
+});
+
+test.each<[string, ScaleSelection, string]>([
+  [
+    'B## major',
+    selectionOf('B##', 'major'),
+    'Cannot show B## Major: B## up M2 needs more than a double sharp or flat.',
+  ],
+  [
+    'an unreadable interval',
+    { ...C_MAJOR, scale: { ...C_MAJOR.scale, intervals: ['P1', 'X9'] } },
+    'Cannot show C Major: "X9" is not an interval.',
+  ],
+])('issue 10 AC12: %s shows why, on a neck with no dots left', (_, selection, message) => {
+  const { container, rerender } = show({ selection: C_MAJOR });
+  expect(noteDots(container).length).toBeGreaterThan(0);
+
+  rerender(
+    <>
+      <Fretboard selection={selection} />
+      <button type="button">Still here</button>
+    </>,
+  );
+
+  expect(screen.queryByText(message)).not.toBeNull();
+  expect(noteDots(container)).toEqual([]);
+  expect(parts(container).wires).toHaveLength(22);
+  expect(
+    screen.queryByRole('img', { name: 'Guitar fretboard, 6 strings, 22 frets, right-handed' }),
+  ).not.toBeNull();
+  expect(screen.queryByRole('button', { name: 'Still here' })).not.toBeNull();
+});
+
+test('issue 10 AC13: one image, named with the scale, and the name follows the selection', () => {
+  const name = 'Guitar fretboard, 6 strings, 22 frets, right-handed, showing ';
+  const { container, rerender } = show({ selection: selectionOf('A', 'minor-pentatonic') });
+
+  expect(screen.getAllByRole('img')).toEqual([
+    screen.getByRole('img', { name: `${name}A Minor pentatonic: A, C, D, E, G; root A` }),
+  ]);
+  // Every dot and label is inside something hidden from screen readers.
+  for (const dot of container.querySelectorAll('svg svg')) {
+    expect(dot.closest('[aria-hidden="true"]')).not.toBeNull();
+  }
+  expect(container.querySelectorAll('svg text').length).toBeGreaterThan(0);
+
+  rerender(<Fretboard selection={C_MAJOR} />);
+
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe(
+    `${name}C Major: C, D, E, F, G, A, B; root C`,
+  );
+});
+
+const fretNumbers = (container: HTMLElement) =>
+  [...container.querySelectorAll('svg.fretboard-numbers text')].map((text) => ({
+    fret: text.textContent,
+    x: percent(text, 'x'),
+    element: text,
+  }));
+
+// On 12 frets the nut is at 34/640 (5.3125%) and the last wire at 99%, so fret n is centred at
+// 5.3125 + (n - 0.5) * 93.6875 / 12 percent; left-handed is 100 less that.
+test.each<['right-handed' | 'left-handed', number[]]>([
+  ['right-handed', [24.8307, 40.4453, 56.0599, 71.6745, 95.0964]],
+  ['left-handed', [75.1693, 59.5547, 43.9401, 28.3255, 4.9036]],
+])(
+  'issue 10 AC16: %s numbers 3, 5, 7, 9 and 12 are centred over their frets',
+  (orientation, xs) => {
+    const numbers = fretNumbers(show({ fretCount: 12, orientation }).container);
+
+    expect(numbers.map((number) => number.fret)).toEqual(['3', '5', '7', '9', '12']);
+    numbers.forEach((number, index) => {
+      expect(number.x).toBeCloseTo(xs[index], 3);
+      expect(number.element.getAttribute('text-anchor')).toBe('middle');
+      expect(number.element.closest('[transform]')).toBeNull();
+    });
+  },
+);
+
+test.each<[number, string]>([
+  [1, ''],
+  [22, '3 5 7 9 12 15 17 19 21'],
+  [36, '3 5 7 9 12 15 17 19 21 24 27 29 31 33 36'],
+])('issue 10 AC16: %i frets are numbered "%s", with or without a scale', (fretCount, frets) => {
+  const written = (container: HTMLElement) =>
+    fretNumbers(container)
+      .map((number) => number.fret)
+      .join(' ');
+  const { container, rerender } = show({ fretCount });
+  expect(written(container)).toBe(frets);
+
+  rerender(<Fretboard fretCount={fretCount} selection={C_MAJOR} />);
+
+  expect(written(container)).toBe(frets);
+});
+
+test.each([
+  [22, '640px'],
+  [36, '962px'],
+])(
+  'issue 10 AC16: the numbers of %i frets are above the neck, in its scroll box, as wide as it',
+  (fretCount, width) => {
+    const { container } = show({ fretCount });
+    const neck = screen.getByRole('img');
+    const numbers = container.querySelector<SVGSVGElement>('svg.fretboard-numbers');
+
+    expect(numbers).not.toBeNull();
+    expect(numbers!.nextElementSibling).toBe(neck);
+    expect(numbers!.parentElement!.classList).toContain('fretboard-scroll');
+    expect(numbers!.getAttribute('width')).toBe('100%');
+    expect(numbers!.style.minWidth).toBe(width);
+    expect(numbers!.getAttribute('aria-hidden')).toBe('true');
+    expect(neck.getAttribute('height')).toBe('200');
+  },
+);

@@ -1,8 +1,13 @@
+import { highlightScale, type NoteDot, type ScaleSelection } from '../lib/fretboardNotes';
 import {
   DEFAULT_FRET_COUNT,
+  DOT_SIZE,
+  dotX,
   fretCentreX,
   fretCountProblem,
+  markerFrets,
   markers,
+  minNeckWidth,
   NECK_HEIGHT,
   STRING_COUNT,
   stringWidth,
@@ -10,25 +15,57 @@ import {
   wireX,
   type Orientation,
 } from '../lib/fretboardLayout';
+import { formatNote } from '../lib/theory/note';
 
 const NUT_WIDTH = 8;
 const NUT_TOP = 10;
 const NUT_HEIGHT = NECK_HEIGHT - 2 * NUT_TOP;
 const WIRE_WIDTH = 2;
 const MARKER_RADIUS = 6;
+const NUMBERS_HEIGHT = 20;
+
+const DOT_RADIUS = DOT_SIZE / 2;
+const DOT_CORNER = 4;
 
 const percent = (fraction: number) => `${fraction * 100}%`;
 
 /**
- * A static neck. There is no viewBox: across it everything is placed in percentages and sized in
- * pixels, so a resize moves the parts apart without distorting them.
+ * A root is a rounded square and any other note a circle. The nested svg places the dot by
+ * percentage while its shape and label are sized in pixels.
+ */
+function Dot({ dot, x }: { dot: NoteDot; x: string }) {
+  return (
+    <svg
+      className={dot.isRoot ? 'fretboard-note root' : 'fretboard-note'}
+      x={x}
+      y={stringY(dot.string)}
+      overflow="visible"
+    >
+      {dot.isRoot ? (
+        <rect x={-DOT_RADIUS} y={-DOT_RADIUS} width={DOT_SIZE} height={DOT_SIZE} rx={DOT_CORNER} />
+      ) : (
+        <circle r={DOT_RADIUS} />
+      )}
+      <text textAnchor="middle" dominantBaseline="central">
+        {formatNote(dot.note)}
+      </text>
+    </svg>
+  );
+}
+
+/**
+ * A static neck, with a dot wherever the selected scale is played. There is no viewBox: across it
+ * everything is placed in percentages and sized in pixels, so a resize moves the parts apart
+ * without distorting them.
  */
 export function Fretboard({
   fretCount = DEFAULT_FRET_COUNT,
   orientation = 'right-handed',
+  selection,
 }: {
   fretCount?: number;
   orientation?: Orientation;
+  selection?: ScaleSelection;
 }) {
   const problem = fretCountProblem(fretCount);
   if (problem) return <p className="message">{problem}</p>;
@@ -39,14 +76,55 @@ export function Fretboard({
   const label = `Guitar fretboard, ${STRING_COUNT} strings, ${fretCount} ${
     fretCount === 1 ? 'fret' : 'frets'
   }, ${orientation}`;
+  const highlight = selection && highlightScale(selection, fretCount);
+  let name = label;
+  let spellingProblem: string | undefined;
+  if (selection && highlight) {
+    // Named without the octave, which highlighting ignores.
+    const root = formatNote({ letter: selection.root.letter, alter: selection.root.alter });
+    const scale = `${root} ${selection.scale.name}`;
+    if (highlight.ok) {
+      const notes = highlight.value.notes.map(formatNote).join(', ');
+      name = `${label}, showing ${scale}: ${notes}; root ${root}`;
+    } else {
+      spellingProblem = `Cannot show ${scale}: ${highlight.error.message}.`;
+    }
+  }
 
-  return (
+  const neck = (
     <div
       className={
         orientation === 'left-handed' ? 'fretboard-scroll left-handed' : 'fretboard-scroll'
       }
     >
-      <svg className="fretboard" width="100%" height={NECK_HEIGHT} role="img" aria-label={label}>
+      {/* Hidden: the neck is one image, and loose numbers would not say what they count. */}
+      <svg
+        className="fretboard-numbers"
+        width="100%"
+        height={NUMBERS_HEIGHT}
+        aria-hidden="true"
+        style={{ minWidth: minNeckWidth(fretCount) }}
+      >
+        {markerFrets(fretCount).map((fret) => (
+          <text
+            key={fret}
+            x={percent(fretCentreX(fret, fretCount, orientation))}
+            y={NUMBERS_HEIGHT / 2}
+            textAnchor="middle"
+            dominantBaseline="central"
+          >
+            {fret}
+          </text>
+        ))}
+      </svg>
+      <svg
+        className="fretboard"
+        width="100%"
+        height={NECK_HEIGHT}
+        role="img"
+        aria-label={name}
+        style={{ minWidth: minNeckWidth(fretCount) }}
+      >
         <rect className="fretboard-neck" width="100%" height="100%" />
         {frets.map((fret) => (
           <line
@@ -87,7 +165,26 @@ export function Fretboard({
             r={MARKER_RADIUS}
           />
         ))}
+        {highlight?.ok && (
+          // Hidden, or each dot and label would be read out inside the image.
+          <g className="fretboard-notes" aria-hidden="true">
+            {highlight.value.dots.map((dot) => (
+              <Dot
+                key={`${dot.string}-${dot.fret}`}
+                dot={dot}
+                x={percent(dotX(dot.fret, fretCount, orientation))}
+              />
+            ))}
+          </g>
+        )}
       </svg>
     </div>
+  );
+
+  return (
+    <>
+      {spellingProblem && <p className="message">{spellingProblem}</p>}
+      {neck}
+    </>
   );
 }

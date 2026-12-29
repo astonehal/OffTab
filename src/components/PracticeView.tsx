@@ -1,5 +1,7 @@
 import type { Track } from '../data/trackLibrary';
 import { errorLines, formatKey, formatTempo } from '../lib/library';
+import { scalesForKey } from '../lib/theory/key';
+import { formatNote } from '../lib/theory/note';
 import { libraryUrl, splitTrackPath } from '../lib/trackPath';
 import { Fretboard } from './Fretboard';
 import { PracticeIcon } from './icons';
@@ -102,6 +104,12 @@ function TrackDetails({ track }: { track: Track }) {
     );
   }
 
+  // Until there is a picker, the key's default scale: the first one offered for it.
+  const offered = scalesForKey(sidecar.metadata.key);
+  const selection = offered.ok
+    ? { root: offered.value.root, scale: offered.value.scales[0].scale }
+    : undefined;
+
   return (
     <>
       <h3 className="track-name">{track.name}</h3>
@@ -115,7 +123,12 @@ function TrackDetails({ track }: { track: Track }) {
           <dd>{formatTempo(sidecar.metadata.tempo)}</dd>
         </div>
       </dl>
-      <Fretboard />
+      {selection && (
+        <p className="message">
+          Scale: {formatNote(selection.root)} {selection.scale.name}
+        </p>
+      )}
+      <Fretboard selection={selection} />
       <p className="message">Playback comes later.</p>
     </>
   );

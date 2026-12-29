@@ -2,8 +2,13 @@
 
 A guitar improvisation practice app: play along to backing tracks with an interactive fretboard,
 record takes, and later get fit and "catchiness" feedback. It is at an early stage: the Library view
-lists your backing tracks, the Practice view shows a track's name, key and tempo, with a fretboard
-below the key and tempo, without playing it yet, and the Review view is still empty.
+lists your backing tracks, the Practice view shows a track's name, key and tempo, without playing it
+yet, and the Review view is still empty.
+
+Below the key and tempo, the Practice view draws a fretboard that highlights the key's default scale
+(Major for a major key, Natural minor for a minor key) with the root notes standing out, names that
+scale above the neck, and numbers the frets that have position markers. Choosing another scale is not
+possible yet.
 
 ## Requirements
 

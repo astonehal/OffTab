@@ -23,6 +23,8 @@ const test = base.extend<{ expectedErrors: RegExp[] }>({
 });
 
 const NAME = 'Guitar fretboard, 6 strings, 22 frets, right-handed';
+/** The name in the Practice view for the A major track these tests open (issue 10 AC13, AC14). */
+const TRACK_NAME = `${NAME}, showing A Major: A, B, C#, D, E, F#, G#; root A`;
 const WIDTHS = [1920, 1024, 800, 640, 360];
 /** Dots by fret up to 22 (AC1); a double dot is listed twice. */
 const DOTS_TO_22 = [3, 5, 7, 9, 12, 12, 15, 17, 19, 21];
@@ -321,7 +323,14 @@ test('issue 9 AC4: clicking and hovering change nothing, and there are no contro
   await openTrack(page, testInfo);
   const address = page.url();
   await expect(scrollBox(page).locator('button, input, select, a, title, [title]')).toHaveCount(0);
-  await expect(scrollBox(page)).toHaveText('');
+  // The only text is what issue 10 adds, note labels and fret numbers: no names, no captions.
+  const otherText = await scrollBox(page).evaluate((box) => {
+    const copy = box.cloneNode(true) as Element;
+    for (const notes of copy.querySelectorAll('.fretboard-notes, .fretboard-numbers'))
+      notes.remove();
+    return copy.textContent;
+  });
+  expect(otherText).toBe('');
 
   for (const width of [1024, 360]) {
     await page.setViewportSize({ width, height: 900 });
@@ -385,7 +394,7 @@ test('issue 9 AC5: the fretboard is below the key and tempo of an opened track',
   await page.getByRole('link', { name: /blues/ }).click();
 
   await expect(neck(page)).toHaveCount(1);
-  await expect(neck(page)).toHaveAccessibleName(NAME);
+  await expect(neck(page)).toHaveAccessibleName(TRACK_NAME);
   for (const fact of ['A major', '96 BPM']) {
     const above = (await page.getByText(fact, { exact: true }).boundingBox())!;
     expect(above.y + above.height).toBeLessThanOrEqual((await neck(page).boundingBox())!.y);
@@ -556,12 +565,15 @@ test('issue 9 AC10: a screen reader meets one named image, which takes no focus'
 }, testInfo) => {
   await openTrack(page, testInfo);
 
-  expect(await scrollBox(page).ariaSnapshot()).toBe(`- img "${NAME}"`);
+  // The snapshot is YAML, which quotes the whole entry because the name holds ": ".
+  expect(await scrollBox(page).ariaSnapshot()).toBe(`- 'img "${TRACK_NAME}"'`);
   // Chromium's own accessibility tree: one image, with nothing exposed inside it.
   const cdp = await page.context().newCDPSession(page);
   const { nodes } = await cdp.send('Accessibility.getFullAXTree');
   const images = nodes.filter((node) => String(node.name?.value).startsWith('Guitar fretboard'));
-  expect(images.map((node) => [node.role?.value, node.name?.value])).toEqual([['image', NAME]]);
+  expect(images.map((node) => [node.role?.value, node.name?.value])).toEqual([
+    ['image', TRACK_NAME],
+  ]);
   const inside = [...(images[0].childIds ?? [])];
   const exposed: unknown[] = [];
   for (let id = inside.pop(); id !== undefined; id = inside.pop()) {
@@ -645,11 +657,32 @@ test('issue 9 AC11: strings, wires, nut and dots stand out 3:1 from the neck', a
   await neck(page).scrollIntoViewIfNeeded();
   const drawn = await measure(page);
   const picture = await page.screenshot();
-  const [nearest] = fretPositions(drawn).slice(1);
-  const clear = (drawn.nut.x + nearest) / 2;
+  const positions = fretPositions(drawn);
+  const clear = (positions[0] + positions[1]) / 2;
   const bare = { x: clear, y: (drawn.strings[0].y + drawn.strings[1].y) / 2 };
+  // A note dot of issue 10 hides part of a string, so sample each string in the middle of a fret
+  // where it has none.
+  const notes = await neck(page).evaluate((svg) =>
+    Array.from(svg.querySelectorAll('.fretboard-note'), (note) => {
+      const { left, right, top, bottom } = note.getBoundingClientRect();
+      return { left, right, top, bottom };
+    }),
+  );
+  expect(notes.length).toBeGreaterThan(0);
+  const uncovered = (y: number) => {
+    const middles = positions.slice(1).map((x, index) => (x + positions[index]) / 2);
+    const x = middles.find(
+      (middle) =>
+        !notes.some(
+          (note) =>
+            middle >= note.left && middle <= note.right && y >= note.top && y <= note.bottom,
+        ),
+    );
+    expect(x).toBeDefined();
+    return x!;
+  };
   const across = [
-    ...drawn.strings.map((s) => ({ part: 'string', x: clear, y: s.y, dx: 0, dy: 1 })),
+    ...drawn.strings.map((s) => ({ part: 'string', x: uncovered(s.y), y: s.y, dx: 0, dy: 1 })),
     ...drawn.wires.map((w) => ({ part: 'wire', x: w.x, y: bare.y, dx: 1, dy: 0 })),
     { part: 'nut', x: drawn.nut.x, y: bare.y, dx: 1, dy: 0 },
     ...drawn.dots.map((d) => ({ part: 'dot', x: d.x, y: d.y, dx: 1, dy: 0 })),
@@ -680,4 +713,165 @@ test('issue 9 AC11: strings, wires, nut and dots stand out 3:1 from the neck', a
     { data: picture.toString('base64'), bare, across },
   );
   for (const { part, ratio } of ratios) expect(ratio, part).toBeGreaterThanOrEqual(3);
+});
+
+/**
+ * AC16: each number against the marker it names. Returns the numbers as drawn, left to right from
+ * the nut, after checking each one's place.
+ */
+async function expectNumbersOverMarkers(page: Page) {
+  const drawn = await measure(page);
+  const numbers = await scrollBox(page).evaluate((box) =>
+    Array.from(box.querySelectorAll('.fretboard-numbers text'), (text) => {
+      const { left, right, top, bottom } = text.getBoundingClientRect();
+      const svg = text.closest('svg')!.getBoundingClientRect();
+      return {
+        fret: Number(text.textContent),
+        x: (left + right) / 2,
+        left,
+        right,
+        top,
+        bottom,
+        svg: { left: svg.left, right: svg.right, top: svg.top, bottom: svg.bottom },
+      };
+    }),
+  );
+  const fromNut = [...numbers].sort(
+    (a, b) => Math.abs(a.x - drawn.nut.x) - Math.abs(b.x - drawn.nut.x),
+  );
+  // The marker frets in order from the nut, a double dot counted once.
+  const markerXs = drawn.dots
+    .map((dot) => dot.x)
+    .sort((a, b) => Math.abs(a - drawn.nut.x) - Math.abs(b - drawn.nut.x))
+    .filter((x, index, all) => index === 0 || Math.abs(x - all[index - 1]) > 1);
+  expect(fromNut).toHaveLength(markerXs.length);
+  for (const [index, number] of fromNut.entries()) {
+    expect(Math.abs(number.x - markerXs[index]), `fret ${number.fret}`).toBeLessThanOrEqual(1);
+    // Above the neck, and not cut off by its own drawing or by the box.
+    expect(number.bottom).toBeLessThanOrEqual(drawn.svg.top);
+    expect(number.top).toBeGreaterThanOrEqual(number.svg.top);
+    expect(number.bottom).toBeLessThanOrEqual(number.svg.bottom);
+    expect(number.svg.top).toBeGreaterThanOrEqual(drawn.box.top);
+    expect(number.left).toBeGreaterThanOrEqual(number.svg.left);
+    expect(number.right).toBeLessThanOrEqual(number.svg.right);
+    expect(Math.abs(number.svg.left - drawn.svg.left)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(number.svg.right - drawn.svg.right)).toBeLessThanOrEqual(0.5);
+  }
+  expect(drawn.box.scrollHeight).toBeLessThanOrEqual(drawn.box.clientHeight);
+  return fromNut.map((number) => number.fret);
+}
+
+const NUMBERS_TO_22 = [3, 5, 7, 9, 12, 15, 17, 19, 21];
+
+test('issue 10 AC16: each marked fret has its number above the neck, centred, also when scrolled', async ({
+  page,
+}, testInfo) => {
+  await openTrack(page, testInfo);
+
+  for (const width of WIDTHS) {
+    await test.step(`${width} px`, async () => {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(async () => {
+        const { svg, available } = await measure(page);
+        expect(Math.abs(svg.width - Math.max(640, available))).toBeLessThanOrEqual(2);
+      }).toPass();
+      expect(await expectNumbersOverMarkers(page)).toEqual(NUMBERS_TO_22);
+      await page.screenshot({ path: testInfo.outputPath(`fret-numbers-${width}.png`) });
+    });
+  }
+
+  // At 360 px, the last width, the numbers move with the neck as it scrolls.
+  await scrollBox(page).evaluate((box) => (box.scrollLeft = box.scrollWidth));
+  expect(await scrollLeft(page)).toBeGreaterThan(0);
+  expect(await expectNumbersOverMarkers(page)).toEqual(NUMBERS_TO_22);
+});
+
+test('issue 10 AC16: the numbers are painted with 4.5:1 contrast against the panel', async ({
+  page,
+}, testInfo) => {
+  await openTrack(page, testInfo);
+  const numbers = scrollBox(page).locator('.fretboard-numbers text');
+  await expect(numbers).toHaveCount(9);
+  await neck(page).scrollIntoViewIfNeeded();
+  const boxes = await numbers.evaluateAll((texts) =>
+    texts.map((text) => {
+      const { left, top, width, height } = text.getBoundingClientRect();
+      return { left, top, width, height };
+    }),
+  );
+  const picture = await page.screenshot();
+  // Each number's brightest pixel against the background just left of it, as drawn.
+  const ratios = await page.evaluate(
+    async ({ data, boxes }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      // WCAG 2 relative luminance.
+      const luminances = (x: number, y: number, width: number, height: number) => {
+        const pixels = context.getImageData(x, y, width, height).data;
+        return Array.from({ length: width * height }, (_, index) => {
+          const [r, g, b] = [0, 1, 2].map((channel) => {
+            const value = pixels[index * 4 + channel] / 255;
+            return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        });
+      };
+      return boxes.map(({ left, top, width, height }) => {
+        const x = Math.floor(left);
+        const y = Math.floor(top);
+        const best = Math.max(...luminances(x, y, Math.ceil(width), Math.ceil(height)));
+        const background = Math.max(...luminances(x - 6, y, 3, Math.ceil(height)));
+        return (best + 0.05) / (background + 0.05);
+      });
+    },
+    { data: picture.toString('base64'), boxes },
+  );
+  expect(ratios).toHaveLength(9);
+  for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5);
+});
+
+test('issue 10 AC16: left-handed and other fret counts keep each number over its fret', async ({
+  page,
+}, testInfo) => {
+  devOnly(testInfo);
+  await openHarness(page);
+
+  for (const [fretCount, orientation, frets] of [
+    [22, 'left-handed', NUMBERS_TO_22],
+    [1, 'right-handed', []],
+    [36, 'right-handed', [...NUMBERS_TO_22, 24, 27, 29, 31, 33, 36]],
+    [36, 'left-handed', [...NUMBERS_TO_22, 24, 27, 29, 31, 33, 36]],
+  ] as const) {
+    await test.step(`${fretCount} frets ${orientation}`, async () => {
+      await showInHarness(page, { fretCount, orientation });
+      await expect(neck(page)).toHaveAccessibleName(new RegExp(`${orientation}$`));
+      for (const width of [360, 1024]) {
+        await page.setViewportSize({ width, height: 900 });
+        expect(await expectNumbersOverMarkers(page)).toEqual(frets);
+      }
+      // Still over their frets part way along and at the far end, at the narrowest width.
+      await page.setViewportSize({ width: 360, height: 900 });
+      for (const part of [0.5, 1]) {
+        const scrolled = await scrollBox(page).evaluate((box, part) => {
+          const towardsEnd = box.classList.contains('left-handed') ? -1 : 1;
+          box.scrollLeft = towardsEnd * part * (box.scrollWidth - box.clientWidth);
+          return box.scrollLeft;
+        }, part);
+        expect(Math.sign(scrolled)).toBe(orientation === 'left-handed' ? -1 : 1);
+        expect(await expectNumbersOverMarkers(page)).toEqual(frets);
+      }
+      // Back to the start, for the next case.
+      await scrollBox(page).evaluate((box) => (box.scrollLeft = 0));
+      // Not mirrored by the box, which is right-to-left when left-handed.
+      for (const text of await scrollBox(page).locator('.fretboard-numbers text').all()) {
+        await expect(text).toHaveCSS('direction', 'ltr');
+        expect(
+          await text.evaluate((element) => (element as SVGTextElement).getScreenCTM()!.a),
+        ).toBe(1);
+      }
+    });
+  }
 });
