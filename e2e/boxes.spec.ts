@@ -225,14 +225,13 @@ const measure = (page: Page) =>
   });
 
 /** Where the pointer goes for a fret column, 0 being the open area, between strings 2 and 3. */
-async function fretPoint(page: Page, fret: number, between = 2) {
+async function fretPoint(page: Page, fret: number, between = 2, along = 0.5) {
   const { svg, nut, wires, strings } = await measure(page);
   const ends = [nut, ...wires];
   const leftHanded = wires[0] < nut;
-  const x =
-    fret === 0
-      ? (nut + (leftHanded ? svg.right : svg.left)) / 2
-      : (ends[fret - 1] + ends[fret]) / 2;
+  // The open area runs from the edge of the drawing to the nut.
+  const from = fret === 0 ? (leftHanded ? svg.right : svg.left) : ends[fret - 1];
+  const x = from + (ends[fret] - from) * along;
   return { x, y: (strings[between - 1] + strings[between]) / 2 };
 }
 
@@ -243,11 +242,11 @@ async function clickFret(page: Page, fret: number, between?: number) {
 }
 
 /** Moves the pointer over each fret in turn and gives those where it shows as a pointer. */
-async function pointerFrets(page: Page) {
+async function pointerFrets(page: Page, along?: number) {
   await neck(page).scrollIntoViewIfNeeded();
   const found: number[] = [];
   for (let fret = 0; fret <= FRETS; fret += 1) {
-    const { x, y } = await fretPoint(page, fret);
+    const { x, y } = await fretPoint(page, fret, 2, along);
     await page.mouse.move(x, y);
     // Rendering follows the move.
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
@@ -1373,6 +1372,7 @@ test('issue 13 AC17 AC20 AC22: a left-handed box is mirrored, rises towards high
     [14, 5],
     [1, 0],
     [17, 6],
+    [0, 0],
   ] as const) {
     await clickFret(page, fret);
     await nameEnds(page, amText(index));
@@ -1423,6 +1423,17 @@ test('issue 13 AC18: on a neck too short for any box, position 1 notes that exis
   expect(split(all, 0).faded.length).toBeGreaterThan(0);
   expect(await readNeck(page)).toEqual(split(all, 0));
   await nameEnds(page, 'Position 1 (E shape), frets 0-2');
+
+  // A major: position 1 is anchored on fret 5, past the end, so only its fret 4 is on the neck.
+  await showBoxes(page, {
+    letter: 'A',
+    scaleId: 'major',
+    fretCount: 4,
+    orientation: 'right-handed',
+  });
+  const major = scaleDots(['A', 'B', 'C#', 'D', 'E', 'F#', 'G#'], [9, 11, 1, 2, 4, 6, 8], 4);
+  await nameEnds(page, 'Position 1 (E shape), fret 4');
+  expect(await readNeck(page)).toEqual(split(major, 5));
 });
 
 /** WCAG 2 contrast between the commonest colour in a picture of `clip` and its strongest other. */
@@ -1685,3 +1696,111 @@ for (const width of [1024, 360]) {
     }
   });
 }
+
+test('issue 13 AC20 AC22: a fret column takes clicks to its edges, at any height and on a dot', async ({
+  page,
+}, testInfo) => {
+  await openBox(page, testInfo);
+
+  // Close to each wire of a column, not only its middle.
+  for (const along of [0.1, 0.9]) {
+    expect(await pointerFrets(page, along), `${along} along`).toEqual(amClickable(2));
+  }
+
+  /** From position 1 each time, so that the click has something to change. */
+  const from = async (
+    place: string,
+    point: () => Promise<{ x: number; y: number }>,
+    to: number,
+  ) => {
+    await test.step(place, async () => {
+      await picker(page).selectOption({ label: 'A Blues' });
+      await picker(page).selectOption({ label: AM });
+      await expectAm(page, 2);
+      await neck(page).scrollIntoViewIfNeeded();
+      const { x, y } = await point();
+      await page.mouse.click(x, y);
+      await expectAm(page, to);
+    });
+  };
+  const edge = (fret: number, side: 'top' | 'bottom') => async () => {
+    const { x } = await fretPoint(page, fret);
+    const { svg } = await measure(page);
+    return { x, y: side === 'top' ? svg.top + 3 : svg.top + svg.height - 3 };
+  };
+  await from('above string 1', edge(14, 'top'), 5);
+  await from('below string 6', edge(14, 'bottom'), 5);
+  // String 3 at fret 14 is an A: a faded root dot.
+  await from(
+    'on a faded dot',
+    async () => ({ x: (await fretPoint(page, 14)).x, y: (await measure(page)).strings[2] }),
+    5,
+  );
+  await from('by the wire below fret 14', () => fretPoint(page, 14, 2, 0.05), 5);
+  await from('by the wire above fret 14', () => fretPoint(page, 14, 2, 0.95), 5);
+  await from('at the far edge of the open area', () => fretPoint(page, 0, 2, 0.05), 0);
+});
+
+test('issue 13 AC14 AC20: at 360 px a box chosen by a click is scrolled wholly into view', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 360, height: 520 });
+  await openBox(page, testInfo);
+  await neck(page).scrollIntoViewIfNeeded();
+  /** Scrolls by hand until the wire is at this side of the scroll box. */
+  const putWire = async (wire: number, side: 'left' | 'right') => {
+    const { nut, wires, box } = await measure(page);
+    const at = [nut, ...wires][wire];
+    await scrollBox(page).evaluate(
+      (element, by) => (element.scrollLeft += by),
+      side === 'left' ? at - box.left : at - box.right,
+    );
+  };
+  /** Clicks a fret on show, whose box is partly out of view. */
+  const click = async (fret: number, index: number) => {
+    const { x, y } = await fretPoint(page, fret);
+    const { box, nut, wires } = await measure(page);
+    const ends = [nut, ...wires];
+    const [, first, last] = AM_BOXES[index];
+    expect(x).toBeGreaterThan(box.left);
+    expect(x).toBeLessThan(box.right);
+    expect(ends[first - 1] < box.left - 1 || ends[last] > box.right + 1).toBe(true);
+    const pageY = await page.evaluate(() => scrollY);
+    await page.mouse.click(x, y);
+    await expectAm(page, index);
+    await expectWhollyInView(page, first, last);
+    expect(await page.evaluate(() => scrollY)).toBe(pageY);
+    expect(await pageOverflow(page)).toBe(0);
+  };
+  // 12 to 15 runs past the right edge, and then past the left one.
+  await putWire(13, 'right');
+  await click(13, 5);
+  await lower(page).click();
+  await lower(page).click();
+  await lower(page).click();
+  await expectAm(page, 2);
+  await neck(page).scrollIntoViewIfNeeded();
+  await putWire(13, 'left');
+  await click(14, 5);
+});
+
+test('issue 13 AC9 AC10 AC14: the box kept over the full neck comes back into view; a scale change there forgets it', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 360, height: 900 });
+  await openBox(page, testInfo);
+  for (let press = 0; press < 3; press += 1) await higher(page).click();
+  await expectAm(page, 5);
+  await viewPart(page, 'Full neck').click();
+  await scrollBox(page).evaluate((box) => (box.scrollLeft = 0));
+  await viewPart(page, 'One position').click();
+  await expectAm(page, 5);
+  await expectWhollyInView(page, 12, 15);
+
+  // Another scale chosen while the full neck shows, and the first one again.
+  await viewPart(page, 'Full neck').click();
+  await picker(page).selectOption({ label: 'A Blues' });
+  await picker(page).selectOption({ label: AM });
+  await viewPart(page, 'One position').click();
+  await expectAm(page, 2);
+});
