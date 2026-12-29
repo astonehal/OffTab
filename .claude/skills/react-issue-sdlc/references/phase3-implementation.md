@@ -67,7 +67,7 @@ Only the user can relax this cadence; record it if they do.
 
 ## Fix rules
 
-- A new condition on a gate or state: apply it to every place with the same shape, and list them.
+- A new condition on a gate or state, or a fix for a flaky test: apply it to every place with the same shape, and list them.
 - Any failing test, type error, lint error or build failure is fixed on this branch wherever it
   comes from, in its own commit. "Pre-existing" is not a disposition.
 - A test that fails once and then passes is a defect until explained. If the fix loosens a check

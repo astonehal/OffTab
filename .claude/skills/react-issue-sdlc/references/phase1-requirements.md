@@ -56,5 +56,8 @@ Source: <url>  |  Milestone: <name>
   reload; navigating away while audio plays.
 - Never renumber once a later doc exists. Append new criteria at the end. Notes and caveats go
   outside the numbered list.
+- Where the app numbers, names or orders something musicians already have a convention for
+  (positions, chord degrees, modes), show the mapping to that convention in the gate question,
+  with one example.
 - A vague word in an issue ("stay in sync", "responsive") becomes a number with a tolerance, put
   to the user as an open question with a recommended value.
