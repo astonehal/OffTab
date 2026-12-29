@@ -84,8 +84,10 @@ const AM_BOXES = [
   [1, 17, 20, 17],
   [2, 19, 22, 20],
 ] as const;
+/** The requirements' shape letter of each position (AC23). */
+const SHAPES = { 1: 'E', 2: 'D', 3: 'C', 4: 'A', 5: 'G' } as const;
 const amText = (index: number) =>
-  `Position ${AM_BOXES[index][0]}, frets ${AM_BOXES[index][1]}-${AM_BOXES[index][2]}`;
+  `Position ${AM_BOXES[index][0]} (${SHAPES[AM_BOXES[index][0]]} shape), frets ${AM_BOXES[index][1]}-${AM_BOXES[index][2]}`;
 const AM = 'A Minor pentatonic';
 
 const neck = (page: Page) => page.getByRole('img', { name: /^Guitar fretboard/ });
@@ -179,9 +181,12 @@ function readNeck(page: Page) {
 }
 
 /** Box mode shows this box: its dots, its text, and the neck's name ending with the text. */
+/** The text as a pattern: its parentheses stand for themselves. */
+const literal = (text: string) => text.replace(/[()]/g, '\\$&');
+
 async function expectBox(page: Page, scale: ScaleName, anchor: number, text: string) {
   await expect(status(page)).toHaveText(text);
-  await expect(neck(page)).toHaveAccessibleName(new RegExp(`root \\S+\\. ${text}$`));
+  await expect(neck(page)).toHaveAccessibleName(new RegExp(`root \\S+\\. ${literal(text)}$`));
   expect(await readNeck(page)).toEqual(split(allDots(scale), anchor));
 }
 
@@ -337,7 +342,7 @@ test('issue 13 AC1: switching the view fades all but position 1, and back, withi
   await timed(
     page,
     () => viewPart(page, 'One position').click(),
-    () => expect(status(page)).toHaveText('Position 1, frets 5-8'),
+    () => expect(status(page)).toHaveText('Position 1 (E shape), frets 5-8'),
   );
   await expectAm(page, 2);
   // The requirements' twelve.
@@ -414,7 +419,7 @@ test('issue 13 AC3: the A natural minor and A blues boxes have the listed dots',
   page,
 }, testInfo) => {
   await openBox(page, testInfo, 'A', 'A Natural minor (Aeolian)');
-  await expectBox(page, 'A Natural minor (Aeolian)', 5, 'Position 1, frets 4-8');
+  await expectBox(page, 'A Natural minor (Aeolian)', 5, 'Position 1 (E shape), frets 4-8');
   const natural = (await readNeck(page)).full;
   expect(natural).toHaveLength(17);
   expect(placesOf(natural)).toEqual(
@@ -429,7 +434,7 @@ test('issue 13 AC3: the A natural minor and A blues boxes have the listed dots',
   );
 
   await picker(page).selectOption({ label: 'A Blues' });
-  await expectBox(page, 'A Blues', 5, 'Position 1, frets 4-8');
+  await expectBox(page, 'A Blues', 5, 'Position 1 (E shape), frets 4-8');
   const blues = (await readNeck(page)).full;
   expect(blues).toHaveLength(14);
   expect(blues.filter((dot) => dot.includes(' Eb'))).toEqual(['2 4 Eb', '5 6 Eb']);
@@ -477,9 +482,18 @@ for (const { tonic, mode, pitch } of [
         /** The box on show, checked against the rule; returns its anchor and position. */
         const shown = async () => {
           const text = (await status(page).textContent())!;
-          const [, position, first, last] = /^Position ([1-5]), frets (\d+)-(\d+)$/
-            .exec(text)!
-            .map(Number);
+          const [, position, shape, first, last] =
+            /^Position ([1-5]) \(([A-G]) shape\), frets (\d+)-(\d+)$/
+              .exec(text)!
+              .map((part, index) => (index === 2 ? part : Number(part))) as [
+              unknown,
+              number,
+              string,
+              number,
+              number,
+            ];
+          // AC23: 1 E, 2 D, 3 C, 4 A, 5 G.
+          expect(shape, text).toBe(['E', 'D', 'C', 'A', 'G'][position - 1]);
           const dots = await readNeck(page);
           const all = [...dots.full, ...dots.faded];
           expect(placesOf(all)).toEqual(
@@ -582,7 +596,7 @@ test('issue 13 AC4 AC8 AC10: one position keeps the neck, labels, root and dot s
       await scrollBox(page).evaluate((box) => (box.scrollLeft = 0));
       const before = { drawing: await drawing(), place: await place() };
       await viewPart(page, 'One position').click();
-      await expect(status(page)).toHaveText('Position 1, frets 5-8');
+      await expect(status(page)).toHaveText('Position 1 (E shape), frets 5-8');
       await scrollBox(page).evaluate((box) => (box.scrollLeft = 0));
       expect({ drawing: await drawing(), place: await place() }).toEqual(before);
     });
@@ -669,7 +683,7 @@ test('issue 13 AC8: the painted neck differs only in the outside dots, drawn at 
   await neck(page).scrollIntoViewIfNeeded();
   const full = await stablePicture(page);
   await viewPart(page, 'One position').click();
-  await expect(status(page)).toHaveText('Position 1, frets 5-8');
+  await expect(status(page)).toHaveText('Position 1 (E shape), frets 5-8');
   await neck(page).scrollIntoViewIfNeeded();
   await page.mouse.move(0, 0);
   const boxed = await stablePicture(page);
@@ -721,12 +735,12 @@ test('issue 13 AC6: E minor pentatonic starts at the nut with its open notes, an
   page,
 }, testInfo) => {
   await openBox(page, testInfo, 'E', 'E Minor pentatonic');
-  await expectBox(page, 'E Minor pentatonic', 0, 'Position 1, frets 0-3');
+  await expectBox(page, 'E Minor pentatonic', 0, 'Position 1 (E shape), frets 0-3');
   await expectAvailable(lower(page), false);
   const open = (await readNeck(page)).full.filter((dot) => dot.split(' ')[1] === '0');
   expect(open).toEqual(['1 0 E root', '2 0 B', '3 0 G', '4 0 D', '5 0 A', '6 0 E root']);
   for (let press = 0; press < 5; press += 1) await higher(page).click();
-  await expectBox(page, 'E Minor pentatonic', 12, 'Position 1, frets 12-15');
+  await expectBox(page, 'E Minor pentatonic', 12, 'Position 1 (E shape), frets 12-15');
 });
 
 test('issue 13 AC9: another scale, or a track opened, shows its position 1 at the lowest place that fits', async ({
@@ -746,7 +760,7 @@ test('issue 13 AC9: another scale, or a track opened, shows its position 1 at th
 
   await picker(page).selectOption({ label: 'A Blues' });
   await expect(viewRadio(page, 'One position')).toBeChecked();
-  await expectBox(page, 'A Blues', 5, 'Position 1, frets 4-8');
+  await expectBox(page, 'A Blues', 5, 'Position 1 (E shape), frets 4-8');
   // And back: the box chosen before is not remembered.
   await picker(page).selectOption({ label: AM });
   await expectAm(page, 2);
@@ -758,9 +772,9 @@ test('issue 13 AC9: another scale, or a track opened, shows its position 1 at th
   await nav(page, 'Library').click();
   await trackLink(page, 'two').click();
   // E natural minor at the nut would need F# below it, so position 1 is at 11 to 15.
-  await expectBox(page, 'E Natural minor (Aeolian)', 12, 'Position 1, frets 11-15');
+  await expectBox(page, 'E Natural minor (Aeolian)', 12, 'Position 1 (E shape), frets 11-15');
   await picker(page).selectOption({ label: 'E Minor pentatonic' });
-  await expectBox(page, 'E Minor pentatonic', 0, 'Position 1, frets 0-3');
+  await expectBox(page, 'E Minor pentatonic', 0, 'Position 1 (E shape), frets 0-3');
 });
 
 test('issue 13 AC11: a first visit and a reload show the full neck', async ({ page }, testInfo) => {
@@ -787,20 +801,20 @@ test('issue 13 AC12: one position stays on across leaving Practice and opening a
   await trackLink(page, 'one').click();
   await viewPart(page, 'One position').click();
   await higher(page).click();
-  await expect(status(page)).toHaveText('Position 2, frets 7-10');
+  await expect(status(page)).toHaveText('Position 2 (D shape), frets 7-10');
 
   for (const elsewhere of ['Library', 'Review']) {
     await test.step(`through ${elsewhere}`, async () => {
       await nav(page, elsewhere).click();
       await nav(page, 'Practice').click();
       await expect(viewRadio(page, 'One position')).toBeChecked();
-      await expectBox(page, 'A Natural minor (Aeolian)', 5, 'Position 1, frets 4-8');
+      await expectBox(page, 'A Natural minor (Aeolian)', 5, 'Position 1 (E shape), frets 4-8');
     });
   }
   await nav(page, 'Library').click();
   await trackLink(page, 'two').click();
   await expect(viewRadio(page, 'One position')).toBeChecked();
-  await expectBox(page, 'E Natural minor (Aeolian)', 12, 'Position 1, frets 11-15');
+  await expectBox(page, 'E Natural minor (Aeolian)', 12, 'Position 1 (E shape), frets 11-15');
   expect(await readMark(page)).toBe('kept');
 });
 
@@ -906,7 +920,7 @@ test('issue 13 AC14: at 360 px the neck scrolls to the whole box shown, and the 
   await test.step('shown: the first box is past the right edge', async () => {
     const before = await pageY();
     await clickStill(page, viewPart(page, 'One position'));
-    await expect(status(page)).toHaveText('Position 1, frets 7-11');
+    await expect(status(page)).toHaveText('Position 1 (E shape), frets 7-11');
     await expectWhollyInView(page, 7, 11);
     expect(await scrollLeft(page)).toBeGreaterThan(0);
     expect(await pageY()).toEqual(before);
@@ -956,13 +970,13 @@ test('issue 13 AC14: at 360 px the neck scrolls to the whole box shown, and the 
   });
   await test.step('another scale shows its position 1', async () => {
     await picker(page).selectOption({ label: 'C Natural minor (Aeolian)' });
-    await expect(status(page)).toHaveText('Position 1, frets 7-11');
+    await expect(status(page)).toHaveText('Position 1 (E shape), frets 7-11');
     await expectWhollyInView(page, 7, 11);
   });
   await test.step('shown again on return to Practice', async () => {
     await nav(page, 'Library').click();
     await nav(page, 'Practice').click();
-    await expect(status(page)).toHaveText('Position 1, frets 7-11');
+    await expect(status(page)).toHaveText('Position 1 (E shape), frets 7-11');
     await expectWhollyInView(page, 7, 11);
   });
 });
@@ -1110,19 +1124,19 @@ test('issue 13 AC16: a screen reader meets "View", both named buttons and one an
     expect(await heard(page)).toEqual([text]);
   };
   await viewPart(page, 'One position').click();
-  await expectOnce('Position 1, frets 5-8');
+  await expectOnce('Position 1 (E shape), frets 5-8');
   expect(await tree()).toEqual({
     options: ['Full neck: false', 'One position: true'],
     buttons: ['Lower position', 'Higher position'],
     live: 1,
-    neck: name('. Position 1, frets 5-8'),
+    neck: name('. Position 1 (E shape), frets 5-8'),
   });
   await higher(page).click();
-  await expectOnce('Position 2, frets 7-10');
+  await expectOnce('Position 2 (D shape), frets 7-10');
   await lower(page).click();
-  await expectOnce('Position 1, frets 5-8');
+  await expectOnce('Position 1 (E shape), frets 5-8');
   await clickFret(page, 14);
-  await expectOnce('Position 4, frets 12-15');
+  await expectOnce('Position 4 (A shape), frets 12-15');
 });
 
 test('issue 13 AC20 AC21 AC22: clicking the neck shows the box nearest the fret, under a pointer', async ({
@@ -1215,13 +1229,13 @@ test('issue 13 AC21 AC22: a fret in no box does nothing and shows no pointer', a
 }, testInfo) => {
   // E natural minor has no whole box below fret 2.
   await openBox(page, testInfo, 'E', 'E Natural minor (Aeolian)');
-  await expectBox(page, 'E Natural minor (Aeolian)', 12, 'Position 1, frets 11-15');
+  await expectBox(page, 'E Natural minor (Aeolian)', 12, 'Position 1 (E shape), frets 11-15');
   expect(await pointerFrets(page)).toEqual([...range(2, 10), ...range(16, 22)]);
   await clickFret(page, 0);
   await clickFret(page, 1);
-  await expectBox(page, 'E Natural minor (Aeolian)', 12, 'Position 1, frets 11-15');
+  await expectBox(page, 'E Natural minor (Aeolian)', 12, 'Position 1 (E shape), frets 11-15');
   await clickFret(page, 2);
-  await expect(status(page)).toHaveText('Position 2, frets 2-5');
+  await expect(status(page)).toHaveText('Position 2 (D shape), frets 2-5');
 });
 
 test('issue 13 AC20 AC22: a neck scrolled sideways takes clicks where they land', async ({
@@ -1314,7 +1328,7 @@ async function openHarness(page: Page, testInfo: TestInfo) {
 }
 
 const nameEnds = (page: Page, text: string) =>
-  expect(neck(page)).toHaveAccessibleName(new RegExp(`root \\S+\\. ${text}$`));
+  expect(neck(page)).toHaveAccessibleName(new RegExp(`root \\S+\\. ${literal(text)}$`));
 
 test('issue 13 AC17 AC20 AC22: a left-handed box is mirrored, rises towards higher frets and takes clicks', async ({
   page,
@@ -1338,7 +1352,7 @@ test('issue 13 AC17 AC20 AC22: a left-handed box is mirrored, rises towards high
   await showBoxes(page, { ...am, orientation: 'right-handed' });
   const right = await fromNut();
   await showBoxes(page, { ...am, orientation: 'left-handed' });
-  await expect(neck(page)).toHaveAccessibleName(/left-handed.*Position 1, frets 5-8$/);
+  await expect(neck(page)).toHaveAccessibleName(/left-handed.*Position 1 \(E shape\), frets 5-8$/);
   expect(await readNeck(page)).toEqual(split(allDots(AM), 5));
   const left = await fromNut();
   expect(left).toHaveLength(12);
@@ -1408,7 +1422,7 @@ test('issue 13 AC18: on a neck too short for any box, position 1 notes that exis
   // E major position 1 is anchored on the open E: a-1 is off the neck, so 0 to 3 are left.
   expect(split(all, 0).faded.length).toBeGreaterThan(0);
   expect(await readNeck(page)).toEqual(split(all, 0));
-  await nameEnds(page, 'Position 1, frets 0-2');
+  await nameEnds(page, 'Position 1 (E shape), frets 0-2');
 });
 
 /** WCAG 2 contrast between the commonest colour in a picture of `clip` and its strongest other. */
@@ -1614,7 +1628,7 @@ test('issue 13 AC19: from 360 to 1920 px the controls fit and read, and changing
       await scrollBox(page).evaluate((box) => (box.scrollLeft = 0));
       // Fret 3 of A blues is in the box at 2 to 6 alone.
       await clickFret(page, 3);
-      await expect(status(page)).toHaveText('Position 5, frets 2-6');
+      await expect(status(page)).toHaveText('Position 5 (G shape), frets 2-6');
       expect(await place()).toEqual(before);
 
       const contrasts = await fullLabelContrasts(page);
@@ -1624,3 +1638,50 @@ test('issue 13 AC19: from 360 to 1920 px the controls fit and read, and changing
     });
   }
 });
+
+for (const width of [1024, 360]) {
+  test(`issue 13 AC23: at ${width} px each box names its shape and the buttons stay put`, async ({
+    page,
+  }, testInfo) => {
+    await openBox(page, testInfo, 'A', AM);
+    await page.setViewportSize({ width, height: 900 });
+    await higher(page).scrollIntoViewIfNeeded();
+    const places = () =>
+      Promise.all(
+        [lower(page), higher(page)].map((button) =>
+          button.evaluate((element) => {
+            const { x, y, width, height } = element.getBoundingClientRect();
+            return { x: x + scrollX, y: y + scrollY, width, height };
+          }),
+        ),
+      );
+    while ((await lower(page).getAttribute('aria-disabled')) !== 'true') await lower(page).click();
+    const before = await places();
+
+    for (const text of [
+      'Position 4 (A shape), frets 0-3',
+      'Position 5 (G shape), frets 2-5',
+      'Position 1 (E shape), frets 5-8',
+      'Position 2 (D shape), frets 7-10',
+      'Position 3 (C shape), frets 9-13',
+      'Position 4 (A shape), frets 12-15',
+      'Position 5 (G shape), frets 14-17',
+      'Position 1 (E shape), frets 17-20',
+      'Position 2 (D shape), frets 19-22',
+    ]) {
+      await expect(status(page)).toHaveText(text);
+      await expect(neck(page)).toHaveAccessibleName(new RegExp(`${literal(text)}$`));
+      expect(await places(), text).toEqual(before);
+      // One line, inside the window.
+      const lines = await status(page).evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element.firstChild!);
+        return range.getClientRects().length;
+      });
+      expect(lines, text).toBe(1);
+      expect(await pageOverflow(page)).toBe(0);
+      // The last box is the highest: its button is unavailable.
+      if (text !== 'Position 2 (D shape), frets 19-22') await higher(page).click();
+    }
+  });
+}

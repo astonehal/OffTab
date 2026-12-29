@@ -672,10 +672,10 @@ test('issue 13 AC1: switching fades all but position 1 and back, with no new req
 
   expect(fullDots()).toBe(12);
   expect(fadedDots().length).toBeGreaterThan(0);
-  expect(neck()).toMatch(/root A\. Position 1, frets 5-8$/);
+  expect(neck()).toMatch(/root A\. Position 1 \(E shape\), frets 5-8$/);
   // The same live region, so that the new text is announced.
   expect(screen.getByRole('status')).toBe(status);
-  expect(status.textContent).toBe('Position 1, frets 5-8');
+  expect(status.textContent).toBe('Position 1 (E shape), frets 5-8');
   expect(
     fretboard()!.compareDocumentPosition(step('Higher position')) &
       Node.DOCUMENT_POSITION_FOLLOWING,
@@ -695,14 +695,14 @@ test('issue 13 AC2: Higher and Lower move to the next box up and down the neck',
 
   fireEvent.click(step('Higher position'));
 
-  expect(positionText()).toBe('Position 2, frets 7-10');
-  expect(neck()).toMatch(/Position 2, frets 7-10$/);
+  expect(positionText()).toBe('Position 2 (D shape), frets 7-10');
+  expect(neck()).toMatch(/Position 2 \(D shape\), frets 7-10$/);
   expect(fullDots()).toBe(12);
 
   fireEvent.click(step('Lower position'));
   fireEvent.click(step('Lower position'));
 
-  expect(positionText()).toBe('Position 5, frets 2-5');
+  expect(positionText()).toBe('Position 5 (G shape), frets 2-5');
 });
 
 test('issue 13 AC7: the buttons stop at the lowest and highest box, keeping focus', async () => {
@@ -714,13 +714,21 @@ test('issue 13 AC7: the buttons stop at the lowest and highest box, keeping focu
   expect(unavailable()).toEqual([]);
 
   for (const [name, texts] of [
-    ['Lower position', ['Position 5, frets 2-5', 'Position 4, frets 0-3']],
+    ['Lower position', ['Position 5 (G shape), frets 2-5', 'Position 4 (A shape), frets 0-3']],
     [
       'Higher position',
       [
-        ...['Position 5, frets 2-5', 'Position 1, frets 5-8', 'Position 2, frets 7-10'],
-        ...['Position 3, frets 9-13', 'Position 4, frets 12-15', 'Position 5, frets 14-17'],
-        ...['Position 1, frets 17-20', 'Position 2, frets 19-22'],
+        ...[
+          'Position 5 (G shape), frets 2-5',
+          'Position 1 (E shape), frets 5-8',
+          'Position 2 (D shape), frets 7-10',
+        ],
+        ...[
+          'Position 3 (C shape), frets 9-13',
+          'Position 4 (A shape), frets 12-15',
+          'Position 5 (G shape), frets 14-17',
+        ],
+        ...['Position 1 (E shape), frets 17-20', 'Position 2 (D shape), frets 19-22'],
       ],
     ],
   ] as const) {
@@ -756,18 +764,18 @@ test('issue 13 AC4: switching keeps the scale and the label choice', async () =>
 test('issue 13 AC9: another scale starts again at its position 1, still in box mode', async () => {
   await openBoxes();
   fireEvent.click(step('Higher position'));
-  expect(positionText()).toBe('Position 2, frets 7-10');
+  expect(positionText()).toBe('Position 2 (D shape), frets 7-10');
 
   // Natural minor has the same anchors, so a kept choice would show position 2.
   choose('A Natural minor (Aeolian)');
 
   expect(option('One position').checked).toBe(true);
-  expect(positionText()).toBe('Position 1, frets 4-8');
+  expect(positionText()).toBe('Position 1 (E shape), frets 4-8');
 
   fireEvent.click(step('Higher position'));
   choose('A Minor pentatonic');
 
-  expect(positionText()).toBe('Position 1, frets 5-8');
+  expect(positionText()).toBe('Position 1 (E shape), frets 5-8');
 });
 
 test('issue 13 AC9: another track starts at position 1, still in box mode', async () => {
@@ -782,7 +790,7 @@ test('issue 13 AC9: another track starts at position 1, still in box mode', asyn
   await settled();
   fireEvent.click(option('One position'));
   fireEvent.click(step('Higher position'));
-  expect(positionText()).toMatch(/^Position 2,/);
+  expect(positionText()).toMatch(/^Position 2 \(D shape\),/);
 
   act(() => {
     history.pushState(null, '', '/practice?track=other.mp3');
@@ -790,7 +798,7 @@ test('issue 13 AC9: another track starts at position 1, still in box mode', asyn
   });
 
   expect(option('One position').checked).toBe(true);
-  expect(positionText()).toMatch(/^Position 1,/);
+  expect(positionText()).toMatch(/^Position 1 \(E shape\),/);
 });
 
 test('issue 13 AC10: the same box returns after a look at the full neck', async () => {
@@ -800,7 +808,7 @@ test('issue 13 AC10: the same box returns after a look at the full neck', async 
   fireEvent.click(option('Full neck'));
   fireEvent.click(option('One position'));
 
-  expect(positionText()).toBe('Position 2, frets 7-10');
+  expect(positionText()).toBe('Position 2 (D shape), frets 7-10');
 });
 
 test.each<[string, TrackListing | null, RegExp]>([
@@ -847,7 +855,7 @@ test('issue 13 AC18: with no whole box both buttons are unavailable and do nothi
   const onSelect = vi.fn();
   render(<PositionControls box={set.initial} onSelect={onSelect} />);
 
-  expect(positionText()).toBe('Position 1');
+  expect(positionText()).toBe('Position 1 (E shape)');
   for (const name of ['Lower position', 'Higher position'] as const) {
     expect(step(name).getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(step(name));
@@ -881,15 +889,15 @@ test('issue 13 AC20: a click on the neck shows the box of that fret', async () =
 
   clickFret(14);
 
-  expect(status.textContent).toBe('Position 4, frets 12-15');
-  expect(neck()).toMatch(/Position 4, frets 12-15$/);
+  expect(status.textContent).toBe('Position 4 (A shape), frets 12-15');
+  expect(neck()).toMatch(/Position 4 \(A shape\), frets 12-15$/);
   expect(fullDots()).toBe(12);
 
   choose('A Natural minor (Aeolian)');
   choose('A Minor pentatonic');
   clickFret(1);
 
-  expect(status.textContent).toBe('Position 4, frets 0-3');
+  expect(status.textContent).toBe('Position 4 (A shape), frets 0-3');
 });
 
 test('issue 13 AC21: a click within the box, or on the full neck, changes nothing', async () => {
@@ -897,7 +905,7 @@ test('issue 13 AC21: a click within the box, or on the full neck, changes nothin
 
   for (const fret of [5, 6, 7, 8]) {
     clickFret(fret);
-    expect(positionText()).toBe('Position 1, frets 5-8');
+    expect(positionText()).toBe('Position 1 (E shape), frets 5-8');
   }
 
   fireEvent.click(option('Full neck'));
@@ -906,8 +914,24 @@ test('issue 13 AC21: a click within the box, or on the full neck, changes nothin
   expect(fadedDots()).toHaveLength(0);
   fireEvent.click(option('One position'));
 
-  expect(positionText()).toBe('Position 1, frets 5-8');
+  expect(positionText()).toBe('Position 1 (E shape), frets 5-8');
   // The same click does change the box once the view is one position.
   clickFret(14);
-  expect(positionText()).toBe('Position 4, frets 12-15');
+  expect(positionText()).toBe('Position 4 (A shape), frets 12-15');
+});
+
+test('issue 13 AC23: the status and the neck name give the shape of the position shown', async () => {
+  await openBoxes();
+
+  for (const text of [
+    'Position 1 (E shape), frets 5-8',
+    'Position 2 (D shape), frets 7-10',
+    'Position 3 (C shape), frets 9-13',
+    'Position 4 (A shape), frets 12-15',
+    'Position 5 (G shape), frets 14-17',
+  ]) {
+    expect(positionText()).toBe(text);
+    expect(neck().endsWith(`root A. ${text}`)).toBe(true);
+    fireEvent.click(step('Higher position'));
+  }
 });

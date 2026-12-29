@@ -186,8 +186,10 @@ describe('issue 13 AC18: the initial box', () => {
     expect(boxes).toEqual([]);
     expect(initial.position).toBe(1);
     expect(byString(initial)).toEqual([[0], [0, 2], [0, 2], [0, 2], [0], [0]]);
-    expect(boxText(initial)).toBe('Position 1, frets 0-2');
-    expect(boxText(boxesOf('E', 'minor-pentatonic', 1).initial)).toBe('Position 1, fret 0');
+    expect(boxText(initial)).toBe('Position 1 (E shape), frets 0-2');
+    expect(boxText(boxesOf('E', 'minor-pentatonic', 1).initial)).toBe(
+      'Position 1 (E shape), fret 0',
+    );
   });
 
   test('issue 13 AC18: a neck with no dot of position 1 has a box without frets', () => {
@@ -197,7 +199,7 @@ describe('issue 13 AC18: the initial box', () => {
     expect(initial.position).toBe(1);
     expect(initial.dots).toEqual([]);
     expect(initial.frets).toBeUndefined();
-    expect(boxText(initial)).toBe('Position 1');
+    expect(boxText(initial)).toBe('Position 1 (E shape)');
   });
 });
 
@@ -207,7 +209,7 @@ test('issue 13 AC3: a scale that cannot be spelled has no boxes', () => {
 });
 
 test('issue 13 AC2: the text gives the position and its frets', () => {
-  expect(boxText(boxesOf('A', 'minor-pentatonic').initial)).toBe('Position 1, frets 5-8');
+  expect(boxText(boxesOf('A', 'minor-pentatonic').initial)).toBe('Position 1 (E shape), frets 5-8');
 });
 
 describe('clicking', () => {
@@ -251,4 +253,18 @@ describe('clicking', () => {
     expect(boxAtFret(boxes, initial, 6)).toBeUndefined();
     expect(boxAtFret(boxes, initial, 5)).toBeDefined();
   });
+});
+
+test('issue 13 AC23: the text names the shape letter of each position', () => {
+  const texts = boxesOf('A', 'minor-pentatonic').boxes.slice(0, 5).map(boxText);
+
+  expect(texts).toEqual([
+    'Position 4 (A shape), frets 0-3',
+    'Position 5 (G shape), frets 2-5',
+    'Position 1 (E shape), frets 5-8',
+    'Position 2 (D shape), frets 7-10',
+    'Position 3 (C shape), frets 9-13',
+  ]);
+  expect(boxText(boxesOf('E', 'minor-pentatonic', 1).initial)).toBe('Position 1 (E shape), fret 0');
+  expect(boxText(boxesOf('A', 'minor-pentatonic', 2).initial)).toBe('Position 1 (E shape)');
 });

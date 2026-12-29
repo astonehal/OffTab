@@ -661,7 +661,7 @@ test('issue 13 AC16: the neck name ends with the position and frets of the box',
 
   expect(screen.getByRole('img').getAttribute('aria-label')).toBe(
     'Guitar fretboard, 6 strings, 22 frets, right-handed, showing A Minor pentatonic: ' +
-      'A, C, D, E, G; root A. Position 1, frets 5-8',
+      'A, C, D, E, G; root A. Position 1 (E shape), frets 5-8',
   );
 });
 
@@ -676,7 +676,9 @@ test('issue 13 AC18: a box with no dot on a very short neck leaves every dot fad
 
   expect(dots.length).toBeGreaterThan(0);
   expect(places(dots, false)).toEqual([]);
-  expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/root A\. Position 1$/);
+  expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(
+    /root A\. Position 1 \(E shape\)$/,
+  );
 });
 
 const NECK_LEFT = 100;

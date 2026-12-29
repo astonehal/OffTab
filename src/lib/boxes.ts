@@ -21,6 +21,9 @@ export interface BoxSet {
 const MINOR_ANCHORS = [0, 3, 5, 7, 10];
 const MAJOR_ANCHORS = [0, 2, 4, 7, 9];
 
+/** The CAGED shape of positions 1 to 5. */
+const SHAPES = ['E', 'D', 'C', 'A', 'G'];
+
 /** The MIDI number of each open string, from string 6 to string 1. */
 const OPEN = STANDARD_TUNING.map((note) => {
   const midi = noteToMidi(note);
@@ -108,9 +111,9 @@ export function boxAtFret(boxes: readonly Box[], current: Box, fret: number): Bo
   return nearest;
 }
 
-/** "Position 1, frets 5-8"; "Position 1, fret 0"; "Position 1". */
+/** "Position 1 (E shape), frets 5-8"; "Position 1 (E shape), fret 0"; "Position 1 (E shape)". */
 export function boxText({ position, frets }: Box): string {
-  const name = `Position ${position}`;
+  const name = `Position ${position} (${SHAPES[position - 1]} shape)`;
   if (!frets) return name;
   const { first, last } = frets;
   return first === last ? `${name}, fret ${first}` : `${name}, frets ${first}-${last}`;

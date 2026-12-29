@@ -511,7 +511,7 @@ a.row:hover {
 
 /* Wide enough for the longest text, so that the buttons do not move as it changes. */
 .position-controls.shown .position-text {
-  min-width: 14rem;
+  min-width: 16rem;
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }

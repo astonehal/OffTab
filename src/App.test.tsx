@@ -552,7 +552,7 @@ test('issue 13 AC12: box mode stays on after leaving Practice and returning', as
     fireEvent.click(navLink('Practice'));
 
     expect(await isChecked('One position')).toBe(true);
-    expect(positionText()).toMatch(/^Position 1, frets /);
+    expect(positionText()).toMatch(/^Position 1 \(E shape\), frets /);
     expect(positionText()).not.toBe(moved);
   }
 });
