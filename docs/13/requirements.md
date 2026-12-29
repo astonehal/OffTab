@@ -89,6 +89,8 @@ After seeing that the C shape is position 3, the user was offered three numberin
 
 23. (added, user) Given box mode, when a box is shown, then its text, the announcement and the fretboard's name give the CAGED shape letter after the position number, as in "Position 1 (E shape), frets 5-8". Position 1 is the E shape, 2 the D shape, 3 the C shape, 4 the A shape and 5 the G shape, for every scale and root.
 
+Clarification of AC5, from the design gate ("Keep strict"): a box that would need a scale note below an open string is not offered. In E natural minor, position 1 therefore first appears at frets 11-15, not at the nut.
+
 ## Open questions
 
 Settled by the user at the first gate (2026-12-29): five CAGED positions for every scale; a box starts one fret below its anchor and shows each pitch once; only whole boxes, with the buttons stopping at each end; box mode opens at position 1 and returns there on a scale or track change; the view choice is kept until reload; a two-part pill beside the label toggle with Lower and Higher buttons. Changed by the user: notes outside the box are faded, not hidden; clicking the neck changes box.
