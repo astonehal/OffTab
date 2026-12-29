@@ -65,4 +65,4 @@ RESULT commit=d35e413 dirty=0
 
 Changed specs (`boxes.spec.ts`, `boxes-bfcache.spec.ts`) with `--repeat-each=3` at `d35e413`: 173 passed, 9 skipped (harness tests on the built app), 0 failed, 0 flaky.
 
-## Status: DRAFT
+## Status: APPROVED
