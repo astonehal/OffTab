@@ -171,4 +171,4 @@ tasks:
 1. **Look of the toggle:** a two-part pill like the top navigation (user, 2026-12-29: "Two part pill would be better look").
 2. **Narrow windows:** the toggle goes on its own line under the picker when both do not fit (user, 2026-12-29: accepted).
 
-## Status: DRAFT
+## Status: APPROVED
