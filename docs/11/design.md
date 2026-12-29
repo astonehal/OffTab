@@ -154,4 +154,4 @@ tasks:
     summary: Try the picker from http://localhost:5173/library following the listed clicks, and judge looks, keyboard feel and screen reader speech.
 ```
 
-## Status: DRAFT
+## Status: APPROVED
