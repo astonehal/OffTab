@@ -16,10 +16,10 @@ Paths are inside `.claude/skills/react-issue-sdlc/`. No approval gate is added o
 
 | # | File | Change | Rationale | Disposition |
 |---|------|--------|-----------|-------------|
-| 1 | `references/phase2-design.md`, Design rules | Add: "A change a user can see gets a README task, or the design says why `README.md` stays true." | Missed in #11, #12 and #13 | proposed |
-| 2 | `references/phase1-requirements.md`, Notes | Add: "Where the app numbers, names or orders something musicians already have a convention for (positions, chord degrees, modes), show the mapping to that convention in the gate question, with one example." | Caused a late amendment in #13; chord features will meet the same risk | proposed |
-| 3 | `references/phase3-implementation.md`, Fix rules | "A new condition on a gate or state: apply it" becomes "A new condition on a gate or state, or a fix for a flaky test: apply it" | The second spec was fixed only after it failed too | proposed |
-| 4 | `references/phase4-testing.md`, Browser facts | Add: tag a test `@alone` if other tests' load can break its time limit; take each screenshot being compared until two in a row agree, because Chromium now and then draws an edge pixel differently | Both kinds of flake occurred in #11 and #13 | proposed |
+| 1 | `references/phase2-design.md`, Design rules | Add: "A change a user can see gets a README task, or the design says why `README.md` stays true." | Missed in #11, #12 and #13 | applied |
+| 2 | `references/phase1-requirements.md`, Notes | Add: "Where the app numbers, names or orders something musicians already have a convention for (positions, chord degrees, modes), show the mapping to that convention in the gate question, with one example." | Caused a late amendment in #13; chord features will meet the same risk | applied |
+| 3 | `references/phase3-implementation.md`, Fix rules | "A new condition on a gate or state: apply it" becomes "A new condition on a gate or state, or a fix for a flaky test: apply it" | The second spec was fixed only after it failed too | applied |
+| 4 | `references/phase4-testing.md`, Browser facts | Add: tag a test `@alone` if other tests' load can break its time limit; take each screenshot being compared until two in a row agree, because Chromium now and then draws an edge pixel differently | Both kinds of flake occurred in #11 and #13 | applied |
 
 Considered and not proposed: excluding `README.md` from the `verify.sh` reuse rule (lint checks its formatting); another rule about weak browser tests (Phase 3 already requires each clause to be seen failing); shortening the Phase 3 browser task (one issue's timing does not show which checks could go).
 
@@ -27,4 +27,6 @@ Not checked: `e2e/highlight.spec.ts`, `e2e/labels.spec.ts` and `e2e/boxes.spec.t
 
 ## Skill changes applied
 
-## Status: DRAFT
+All four, approved by the user on 2026-12-29: `phase2-design.md` (README task), `phase1-requirements.md` (show the mapping to musical conventions), `phase3-implementation.md` (flaky-test fixes apply to siblings), `phase4-testing.md` (`@alone`, settled screenshots).
+
+## Status: APPROVED
