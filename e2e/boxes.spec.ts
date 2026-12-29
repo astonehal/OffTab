@@ -972,6 +972,14 @@ test('issue 13 AC14: at 360 px the neck scrolls to the whole box shown, and the 
     await expect(status(page)).toHaveText('Position 1 (E shape), frets 7-11');
     await expectWhollyInView(page, 7, 11);
   });
+  await test.step('another scale whose box has the same frets is brought back too', async () => {
+    await scrollBox(page).evaluate((box) => (box.scrollLeft = 300));
+    const { wires, box } = await measure(page);
+    expect(wires[5], 'fret 7 is out of view').toBeLessThan(box.left);
+    await picker(page).selectOption({ label: 'C Blues' });
+    await expect(status(page)).toHaveText('Position 1 (E shape), frets 7-11');
+    await expectWhollyInView(page, 7, 11);
+  });
   await test.step('shown again on return to Practice', async () => {
     await nav(page, 'Library').click();
     await nav(page, 'Practice').click();
@@ -1384,15 +1392,18 @@ test('issue 13 AC14 AC17: a left-handed neck at 360 px scrolls to the whole box,
   page,
 }, testInfo) => {
   await openHarness(page, testInfo);
-  await page.setViewportSize({ width: 360, height: 420 });
+  await page.setViewportSize({ width: 360, height: 300 });
   await showBoxes(page, {
     letter: 'A',
     scaleId: 'minor-pentatonic',
     fretCount: FRETS,
     orientation: 'left-handed',
   });
-  await neck(page).scrollIntoViewIfNeeded();
-  const pageY = await page.evaluate(() => scrollY);
+  // At the top of a page that can still scroll, so that a scroll of the page would show.
+  await page.evaluate(() => scrollTo(0, 0));
+  const room = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  expect(room).toBeGreaterThan(100);
+  const pageY = 0;
   const lefts = new Set<number>();
 
   // Up the neck, down again, and from one end to the other.
