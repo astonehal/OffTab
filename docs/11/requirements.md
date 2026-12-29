@@ -57,4 +57,4 @@ All are present on `main`.
 5. Should the default be Major for a major key and Natural minor for a minor key, as shown today, rather than a pentatonic scale (AC3)? Recommended: yes. The sidecar says nothing about style.
 6. With no usable track, should the picker be left out and the existing message shown, rather than shown disabled (AC4, AC5)? Recommended: yes. The issue allows either, and there are no valid scales to put in a disabled control.
 
-## Status: DRAFT
+## Status: APPROVED
