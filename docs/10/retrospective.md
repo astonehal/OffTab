@@ -16,12 +16,12 @@
 
 | # | File | Change | Rationale | Disposition |
 |---|------|--------|-----------|-------------|
-| 1 | `references/project.md`, "Fretboard view" row | "at least 640 px wide then scrolls sideways" becomes "at least 640 px wide (above 23 frets, 26 px x (frets + 1); issue #10), then scrolls sideways" | The row is out of date, and #11 to #13 will read it | Pending |
+| 1 | `references/project.md`, "Fretboard view" row | "at least 640 px wide then scrolls sideways" becomes "at least 640 px wide (above 23 frets, 26 px x (frets + 1); issue #10), then scrolls sideways" | The row is out of date, and #11 to #13 will read it | Applied (user, 2026-12-29) |
 
 No process rule needs to change.
 
 ## Skill changes applied
 
-None yet.
+- `references/project.md`: the "Fretboard view" decision gives the neck's minimum width above 23 frets.
 
-## Status: DRAFT
+## Status: APPROVED
