@@ -30,4 +30,4 @@ RESULT commit=0eb6a93 dirty=0
 
 Only documentation changed after `0eb6a93`.
 
-## Status: DRAFT
+## Status: APPROVED
