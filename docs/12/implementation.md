@@ -17,7 +17,7 @@ None.
 
 | Item | Raised | Decider | State |
 |------|--------|---------|-------|
-| The design's bare-radio prototype wrapped at 640 px; the built pill still fits beside the picker there and wraps at 400 and 360 px. This matches "own line when both do not fit"; the user was told at T2 | T1, 2026-12-29 | user | done |
+| The design's bare-radio prototype wrapped at 640 px; the built pill still fits beside the picker there and wraps at 400 and 360 px. This matches "own line when both do not fit"; the user was told at T2. Correction (testing, 2026-12-29): the width depends on the scale name; with "C# Natural minor (Aeolian)" it wraps at 640 px too | T1, 2026-12-29 | user | done |
 | Removing `direction: ltr` from `.fretboard` did not reorder `#4` in this Chromium, so AC4's order check was proven with a forced right-to-left override instead. The rule is unchanged | T3, 2026-12-29 | none needed | done |
 | AC1's 100 ms is measured from click to DOM update and layout, not to the painted frame, as for issue 11 | T3, 2026-12-29 | none needed | done |
 
