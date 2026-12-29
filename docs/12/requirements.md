@@ -60,4 +60,4 @@ Note: the library's degree labels use at most one `b` or `#` and do not depend o
 6. Should the fretboard's screen reader name list degrees instead of note names while degrees are on, still naming the root by letter (AC10)? Recommended: yes. It then matches what is on screen.
 7. Should degrees be written with plain `b` and `#`, as the library and note names already are, rather than the music symbols (AC2)? Recommended: yes. It matches the issue's examples and the rest of the app.
 
-## Status: DRAFT
+## Status: APPROVED

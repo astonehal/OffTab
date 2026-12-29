@@ -34,6 +34,7 @@ record takes, and later get fit and "catchiness" feedback.
 | Fretboard view | Horizontal, high E on top; orientation means right- or left-handed; SVG 200 px tall, at least 640 px wide (above 23 frets, 26 px x (frets + 1); issue #10), then scrolls sideways; frets equally wide; default 22, 1-36; no controls yet, shown in the Practice view. Details: `docs/9/requirements.md` | user, 2026-12-28, issue #9 |
 | Scale highlighting | Dots labelled with note names; root an amber rounded square, others light circles; open-string dots beyond the nut. Fret numbers above each marked fret. Details: `docs/10/requirements.md` | user, 2026-12-28, issue #10 |
 | Scale picker | Standard dropdown in Practice, replacing the "Scale: ..." line; options "C Major" in Diatonic and Idiomatic groups; default Major or Natural minor; choice not saved (browser Back from another site restores the page as left, choice included); no picker without a usable track. Details: `docs/11/requirements.md` | user, 2026-12-29, issue #11 |
+| Label toggle | Two options, "Note names" (default) and "Degrees", beside the scale picker; kept across scale and track changes and leaving Practice, back to note names on reload, nothing saved; degrees written with plain `b` and `#`. Details: `docs/12/requirements.md` | user, 2026-12-29, issue #12 |
 
 Record a changed or newly made decision here, with its date and issue, in the commit that approves
 the phase where it was made. A decision made between gates goes in the next commit.
