@@ -1,4 +1,9 @@
-import { DEFAULT_FRET_RANGE, HIGHEST_FRET, STANDARD_TUNING } from './theory/fretboard';
+import {
+  DEFAULT_FRET_RANGE,
+  HIGHEST_FRET,
+  STANDARD_TUNING,
+  type FretRange,
+} from './theory/fretboard';
 
 export type Orientation = 'right-handed' | 'left-handed';
 
@@ -81,4 +86,35 @@ export function markers(fretCount: number): { fret: number; y: number }[] {
     }
   }
   return dots;
+}
+
+/** Rounding, so that a pointer exactly on a wire stays there after mirroring. */
+const ON_WIRE = 1e-9;
+
+/**
+ * The fret under a point, given as a fraction of the drawing width from its left. 0 is the open
+ * area, a wire belongs to the lower fret, and the margin after the last wire has no fret.
+ */
+export function fretAt(
+  fraction: number,
+  fretCount: number,
+  orientation: Orientation,
+): number | undefined {
+  const fromNut = mirrored(fraction, orientation);
+  for (let fret = 0; fret <= fretCount; fret++) {
+    if (fromNut <= wireX(fret, fretCount, 'right-handed') + ON_WIRE) return fret;
+  }
+  return undefined;
+}
+
+/** Fractions of the drawing width, from <= to, covering the fret columns first..last. */
+export function fretSpan(
+  { first, last }: FretRange,
+  fretCount: number,
+  orientation: Orientation,
+): { from: number; to: number } {
+  // The open area, fret 0, starts at the edge of the drawing.
+  const start = first === 0 ? mirrored(0, orientation) : wireX(first - 1, fretCount, orientation);
+  const end = wireX(last, fretCount, orientation);
+  return { from: Math.min(start, end), to: Math.max(start, end) };
 }

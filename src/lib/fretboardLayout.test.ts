@@ -2,6 +2,8 @@ import { describe, expect, test } from 'vitest';
 import {
   DEFAULT_FRET_COUNT,
   dotX,
+  fretAt,
+  fretSpan,
   fretCentreX,
   fretCountProblem,
   markerFrets,
@@ -199,4 +201,42 @@ test.each<[number, number[]]>([
   [36, [3, 5, 7, 9, 12, 15, 17, 19, 21, 24, 27, 29, 31, 33, 36]],
 ])('issue 10 AC16: %i frets number each marked fret once', (count, frets) => {
   expect(markerFrets(count)).toEqual(frets);
+});
+
+// On 22 frets the drawing is 640 px at least: 34 px of open area, then 22 equal frets up to a
+// margin of one hundredth.
+const FRET = (0.99 - NUT) / 22;
+
+describe('issue 13: pointer to fret', () => {
+  test.each<[string, number, number | undefined]>([
+    ['the far left', 0, 0],
+    ['the open area', 0.03, 0],
+    ['the nut', NUT, 0],
+    ['just past the nut', NUT + 0.001, 1],
+    ['the wire after fret 5', NUT + 5 * FRET, 5],
+    ['just past that wire', NUT + 5 * FRET + 0.001, 6],
+    ['the middle', 0.5, 11],
+    ['the last wire', 0.99, 22],
+    ['the margin', 0.995, undefined],
+  ])('issue 13 AC20: %s, in both orientations', (_, fraction, fret) => {
+    expect(fretAt(fraction, 22, 'right-handed')).toBe(fret);
+    expect(fretAt(1 - fraction, 22, 'left-handed')).toBe(fret);
+  });
+});
+
+describe('issue 13: frets to horizontal span', () => {
+  test.each<[number, number, number, number]>([
+    [0, 3, 0, NUT + 3 * FRET],
+    [5, 8, NUT + 4 * FRET, NUT + 8 * FRET],
+    [19, 22, NUT + 18 * FRET, 0.99],
+    [0, 0, 0, NUT],
+  ])('issue 13 AC14: frets %i to %i, mirrored when left-handed', (first, last, from, to) => {
+    const right = fretSpan({ first, last }, 22, 'right-handed');
+    const left = fretSpan({ first, last }, 22, 'left-handed');
+
+    expect(right.from).toBeCloseTo(from, 9);
+    expect(right.to).toBeCloseTo(to, 9);
+    expect(left.from).toBeCloseTo(1 - to, 9);
+    expect(left.to).toBeCloseTo(1 - from, 9);
+  });
 });
