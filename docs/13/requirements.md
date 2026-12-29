@@ -4,7 +4,7 @@ Source: https://github.com/astonehal/OffTab/issues/13  |  Milestone: Phase 1: Co
 
 ## Summary (in our own words)
 
-In the Practice view, let the player switch between seeing the scale over the whole neck and seeing one hand position (a "box") of it, and step from box to box along the neck. The root, scale and note labels do not change when switching.
+In the Practice view, let the player switch between seeing the scale over the whole neck and picking out one hand position (a "box") of it, with the other notes faded, and move from box to box with buttons or by clicking the neck. The root, scale and note labels do not change when switching.
 
 **What a box is (recommended, open questions 1 and 2):**
 
@@ -49,16 +49,16 @@ All are present on `main`.
 
 In these criteria "box mode" is the single-position display, and "box", "anchor" and "position number" mean what the summary says. Examples use 22 frets.
 
-1. Given a track that opened successfully, when the player switches the view from "Full neck" to "One position" or back, then within 100 ms the fretboard shows only the current box's dots, or every dot of the scale, with no confirm button, reload or new request for the track. For A minor pentatonic, the first switch to box mode shows the 12 dots of position 1 at frets 5-8.
+1. Given a track that opened successfully, when the player switches the view from "Full neck" to "One position" or back, then within 100 ms the fretboard shows the current box's dots at full strength and the rest faded, or every dot of the scale at full strength, with no confirm button, reload or new request for the track. For A minor pentatonic, the first switch to box mode shows the 12 dots of position 1 at frets 5-8.
 2. Given box mode, when the player chooses "Higher position" or "Lower position", then the next box up or down the neck is shown within 100 ms, and visible text gives its position number and frets (for example "Position 1, frets 5-8"). In A minor pentatonic, "Higher" from position 1 gives position 2 at frets 7-10, and "Lower" gives position 5 at frets 2-5.
-3. Given any of the 12 scales and any root, when a box is shown, then its dots are exactly the scale's positions, as the mapping engine gives them, that fall inside the box rule for its anchor, and the frets in the text are the lowest and highest fret among those dots. No fret numbers for any key or scale are written into the code. Besides the pentatonic example:
+3. Given any of the 12 scales and any root, when a box is shown, then its full-strength dots are exactly the scale's positions, as the mapping engine gives them, that fall inside the box rule for its anchor, and the frets in the text are the lowest and highest fret among those dots. No fret numbers for any key or scale are written into the code. Besides the pentatonic example:
    - A Natural minor position 1 has 17 dots at frets 4-8: string 6: 5, 7, 8; string 5: 5, 7, 8; string 4: 5, 7; string 3: 4, 5, 7; string 2: 5, 6, 8; string 1: 5, 7, 8.
    - A Blues position 1 has 14 dots at frets 4-8: the 12 pentatonic dots plus Eb at string 5 fret 6 and string 2 fret 4.
 4. Given either mode, when the player switches to the other, then the root, the scale chosen in the picker and the label choice (note names or degrees) are unchanged, and root dots keep their shape and colour.
 5. (added) Given any scale and root, when the player steps through box mode, then there are five position numbers, repeating in the order 1 to 5 up the neck, and every box that lies wholly between fret 0 and the last fret is reachable once. A minor pentatonic has the nine boxes in the summary table.
 6. (added) Given a box that reaches fret 0, when it is shown, then its open-string notes have dots beyond the nut and its text starts at 0. E minor pentatonic position 1 is frets 0-3, and again at frets 12-15.
 7. (added) Given the lowest or highest box, when it is shown, then "Lower position" or "Higher position" respectively is unavailable and choosing it does nothing. Keyboard focus is not lost when this happens.
-8. (added) Given box mode, when it is shown, then dots outside the box are not drawn, while the whole neck, its markers and fret numbers stay as in full-neck mode, at the same size and position.
+8. (added) Given box mode, when it is shown, then dots outside the box are drawn faded (same place, shape and label, at 35% strength), while the whole neck, its markers and fret numbers stay as in full-neck mode, at the same size and position.
 9. (added) Given box mode, when the player chooses another scale, then box mode stays on and the new scale's position 1 is shown, at its lowest occurrence that fits on the neck. The same applies when a track is opened.
 10. (added) Given box mode, when the player switches to full neck and back without changing scale or track, then the same box is shown again.
 11. (added) Given a first visit or a reload, when the Practice view shows a track, then full neck is on.
@@ -68,8 +68,11 @@ In these criteria "box mode" is the single-position display, and "box", "anchor"
 15. (added) Given only a keyboard, when the player tabs through the controls, then the view toggle and both position buttons can be reached and operated, each with a visible focus outline; arrow keys switch the toggle.
 16. (added) Given a screen reader, when it reaches the controls, then it hears a group named "View" with options "Full neck" and "One position" and which is selected, and buttons named "Lower position" and "Higher position". A change of box is announced once ("Position 2, frets 7-10"). In box mode the fretboard's name includes the position and frets.
 17. (added) Given a left-handed fretboard, when a box is shown, then it is mirrored with the neck, and "Higher position" still means towards higher frets.
-18. (added) Given fret counts from 1 to 36, when box mode is on, then the boxes offered follow AC5 for that count. If no box fits wholly (very short necks), the dots of position 1 that exist on the neck are shown and both position buttons are unavailable.
-19. (added) Given panel widths from 360 to 1920 px, when the controls are shown, then they fit inside the panel (wrapping if needed), their text has a contrast of at least 4.5:1, and changing box does not move the neck up or down.
+18. (added) Given fret counts from 1 to 36, when box mode is on, then the boxes offered follow AC5 for that count. If no box fits wholly (very short necks), the dots of position 1 that exist on the neck are at full strength, the rest faded, and both position buttons are unavailable.
+19. (added) Given panel widths from 360 to 1920 px, when the controls are shown, then they fit inside the panel (wrapping if needed), their text has a contrast of at least 4.5:1, and changing box does not move the neck up or down. Full-strength dot labels keep the 4.5:1 contrast; faded ones need not.
+20. (added, user) Given box mode, when the player clicks a fret column of the neck (or the open-string area beyond the nut) that is not within the current box, then within 100 ms the box containing that fret is shown, with the same text and announcement as for the buttons. In A minor pentatonic on position 1, clicking fret 14 shows position 4 at frets 12-15, and clicking fret 1 shows position 4 at frets 0-3.
+21. (added) Given a clicked fret that lies in two boxes, when neither is the current one, then the box whose middle is nearest that fret is shown, and on a tie the lower one. Clicking a fret within the current box, a fret in no box, or the neck in full-neck mode changes nothing.
+22. (added) Given box mode and a mouse, when the pointer is over a fret where a click would change the box, then it shows as a pointer. Clicking is a shortcut only: every box stays reachable with the position buttons.
 
 ## Out of scope
 
@@ -77,18 +80,16 @@ In these criteria "box mode" is the single-position display, and "box", "anchor"
 - Naming boxes by their CAGED letter shape (C, A, G, E, D).
 - Fingering numbers, playing order or highlighting chord shapes inside a box.
 - Zooming or cropping the neck to the box.
-- Clicking the neck to choose a box, or custom keyboard shortcuts (milestone 6).
+- Clicking the neck in full-neck mode to enter box mode, or custom keyboard shortcuts (milestone 6).
 - Other tunings or capo.
 - Saving the view or position in storage, the URL or the sidecar.
 
 ## Open questions
 
-1. Should every scale have five CAGED positions, anchored on the notes listed in the summary? Recommended: yes. It matches the issue's "CAGED-style", gives the familiar pentatonic boxes, and gives blues the same five boxes with the b5 added. The alternative is one box per scale note (5, 6 or 7 boxes), which gives the seven-note scales more, heavily overlapping boxes. In the recommended scheme an anchor need not be in the scale (A Harmonic minor has no G, but has a position anchored there).
-2. Should a box run from one fret below its anchor and show each pitch once (4 to 5 frets)? Recommended: yes. It reproduces the standard pentatonic boxes and the seven-note scales come out as unbroken runs. One visible difference: in A Blues position 1 the upper Eb is at string 2 fret 4, not string 3 fret 8 as often taught. Both are the same pitch.
-3. Should notes outside the box be hidden rather than faded (AC8)? Recommended: yes. "Single position" then reads clearly, and full neck is one click away.
-4. Should only whole boxes be offered, including open-position ones, with the buttons stopping at each end of the neck rather than wrapping round (AC5 to AC7)? Recommended: yes. Every box shown is then playable as drawn.
-5. Should box mode start at position 1 (on the root), even though lower boxes may exist, and return there when the scale or track changes (AC1, AC9)? Recommended: yes. Position 1 is the usual starting point and is predictable. The alternative is to keep the hand near the same frets.
-6. Should the view choice be kept across scale and track changes and leaving Practice, and return to full neck on reload (AC11, AC12)? Recommended: yes. This is how the label toggle behaves.
-7. Should the controls be a two-part "Full neck / One position" pill beside the label toggle, with "Lower position" and "Higher position" buttons and the position text shown only in box mode (AC2, AC13)? Recommended: yes. It matches the existing controls.
+Settled by the user at the first gate (2026-12-29): five CAGED positions for every scale; a box starts one fret below its anchor and shows each pitch once; only whole boxes, with the buttons stopping at each end; box mode opens at position 1 and returns there on a scale or track change; the view choice is kept until reload; a two-part pill beside the label toggle with Lower and Higher buttons. Changed by the user: notes outside the box are faded, not hidden; clicking the neck changes box.
+
+1. Should faded dots be drawn at 35% strength and keep their labels (AC8)? Recommended: yes. They stay readable without competing with the box.
+2. Where neighbouring boxes overlap, should a click go by fret alone and pick the box whose middle is nearest (AC21)? Recommended: yes. In A minor pentatonic, clicking fret 14 gives position 4 (12-15) rather than 5 (14-17).
+3. Should clicking do nothing in full-neck mode (AC21)? Recommended: yes. The view then only changes with the "View" control.
 
 ## Status: DRAFT
