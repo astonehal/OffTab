@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { positionBoxes } from '../lib/boxes';
 import type { ScaleSelection } from '../lib/fretboardNotes';
 import { parseNote } from '../lib/theory/note';
@@ -678,3 +678,182 @@ test('issue 13 AC18: a box with no dot on a very short neck leaves every dot fad
   expect(places(dots, false)).toEqual([]);
   expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/root A\. Position 1$/);
 });
+
+const NECK_LEFT = 100;
+const NECK_WIDTH = 1000;
+
+const area = (left: number, width: number) => new DOMRect(left, 0, width, 200);
+
+/**
+ * jsdom has no layout: the neck and the scroll box around it are given a place. Returns the
+ * places, to be moved by a test.
+ */
+function layOut(neck = area(NECK_LEFT, NECK_WIDTH), view = area(0, 2000)) {
+  const places = { neck, view };
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    if (this.classList.contains('fretboard')) return places.neck;
+    if (this.classList.contains('fretboard-scroll')) return places.view;
+    return area(0, 0);
+  });
+  return places;
+}
+
+/** The pointer x in the middle of a fret column, 0 being the open area, read from the drawing. */
+function middleOf(container: HTMLElement, fret: number) {
+  const { nutX, wires } = parts(container);
+  const edges = [nutX, ...wires];
+  const openEnd = nutX < 50 ? 0 : 100;
+  const at = fret === 0 ? (openEnd + nutX) / 2 : (edges[fret - 1] + edges[fret]) / 2;
+  return NECK_LEFT + (at / 100) * NECK_WIDTH;
+}
+
+const neckImage = () => screen.getByRole('img');
+const move = (clientX: number) =>
+  fireEvent(neckImage(), new MouseEvent('pointermove', { bubbles: true, clientX }));
+
+test.each(['right-handed', 'left-handed'] as const)(
+  'issue 13 AC20: a click on a %s neck asks for the box of the fret under it',
+  (orientation) => {
+    layOut();
+    const other = initialBox('A', 'minor-pentatonic', 22);
+    const boxAt = vi.fn((fret: number) => (fret === 14 || fret === 0 ? other : undefined));
+    const onSelectBox = vi.fn();
+    const { container } = show({ orientation, boxAt, onSelectBox });
+    const click = (clientX: number) => fireEvent.click(neckImage(), { clientX });
+
+    click(middleOf(container, 14));
+    expect(boxAt).toHaveBeenLastCalledWith(14);
+    expect(onSelectBox.mock.calls).toEqual([[other]]);
+
+    click(middleOf(container, 0));
+    expect(boxAt).toHaveBeenLastCalledWith(0);
+    expect(onSelectBox).toHaveBeenCalledTimes(2);
+
+    click(middleOf(container, 6));
+    expect(boxAt).toHaveBeenLastCalledWith(6);
+    expect(onSelectBox).toHaveBeenCalledTimes(2);
+
+    // The margin after the last wire, and the fret numbers, are not the neck's frets.
+    boxAt.mockClear();
+    const margin = orientation === 'right-handed' ? 0.995 : 0.005;
+    click(NECK_LEFT + margin * NECK_WIDTH);
+    fireEvent.click(container.querySelector('.fretboard-numbers')!, {
+      clientX: middleOf(container, 14),
+    });
+    expect(boxAt).not.toHaveBeenCalled();
+  },
+);
+
+test('issue 13 AC22: the pointer shows only where a click would change the box', () => {
+  const places = layOut();
+  const other = initialBox('A', 'minor-pentatonic', 22);
+  const only14 = (fret: number) => (fret === 14 ? other : undefined);
+  const { container, rerender } = show({ boxAt: only14 });
+  const cursor = () => neckImage().style.cursor;
+  expect(cursor()).toBe('');
+
+  move(middleOf(container, 14));
+  expect(cursor()).toBe('pointer');
+  move(middleOf(container, 6));
+  expect(cursor()).toBe('');
+  move(middleOf(container, 14));
+  fireEvent.pointerLeave(neckImage());
+  expect(cursor()).toBe('');
+
+  // A change of box, with the pointer at rest.
+  move(middleOf(container, 14));
+  rerender(<Fretboard boxAt={() => undefined} />);
+  expect(cursor()).toBe('');
+  rerender(<Fretboard boxAt={only14} />);
+  expect(cursor()).toBe('pointer');
+
+  // The neck scrolls under a pointer at rest.
+  places.neck = area(NECK_LEFT - 200, NECK_WIDTH);
+  fireEvent.scroll(container.querySelector('.fretboard-scroll')!);
+  expect(cursor()).toBe('');
+  places.neck = area(NECK_LEFT, NECK_WIDTH);
+  fireEvent.scroll(container.querySelector('.fretboard-scroll')!);
+  expect(cursor()).toBe('pointer');
+
+  // In full-neck mode there is nothing to click.
+  rerender(<Fretboard />);
+  expect(cursor()).toBe('');
+});
+
+/** jsdom has no scrolling either: records how far the neck's box is asked to move. */
+function recordScrolls() {
+  const moved: number[] = [];
+  const scrollBy = (options: ScrollToOptions) => moved.push(options.left ?? 0);
+  Object.defineProperty(HTMLElement.prototype, 'scrollBy', { configurable: true, value: scrollBy });
+  onTestFinished(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollBy');
+  });
+  return moved;
+}
+
+const boxOf = (frets: { first: number; last: number }) => ({
+  ...initialBox('A', 'minor-pentatonic', 22),
+  anchorFret: frets.first + 1,
+  frets,
+});
+
+test.each(['right-handed', 'left-handed'] as const)(
+  'issue 13 AC14, AC17: a %s neck scrolls just far enough to show the whole box',
+  (orientation) => {
+    const moved = recordScrolls();
+    const places = layOut(area(0, NECK_WIDTH), area(0, 2000));
+    const selection = selectionOf('A', 'minor-pentatonic');
+    const { container, rerender, unmount } = show({ selection, orientation });
+    // The left and right edges of fret columns 5 to 8, in pixels of the neck.
+    const { nutX, wires } = parts(container);
+    const edges = [nutX, ...wires].map((x) => (x / 100) * NECK_WIDTH);
+    const [from, to] = [edges[4], edges[8]].sort((a, b) => a - b);
+    const box = boxOf({ first: 5, last: 8 });
+    const boxed = (extra: Partial<Props> = {}) =>
+      rerender(<Fretboard selection={selection} orientation={orientation} box={box} {...extra} />);
+    const lastMove = () => moved[moved.length - 1];
+    /** Shows the box afresh in a view from \`left\`, 300 px wide, with the neck moved by \`shift\`. */
+    const showIn = (left: number, width = 300, shift = 0) => {
+      rerender(<Fretboard selection={selection} orientation={orientation} />);
+      moved.length = 0;
+      places.view = area(left, width);
+      places.neck = area(shift, NECK_WIDTH);
+      boxed();
+    };
+
+    showIn(from - 20);
+    expect(moved).toEqual([]);
+
+    // Partly out to the right.
+    showIn(to - 310);
+    expect(moved.length).toBeGreaterThan(0);
+    expect(lastMove()).toBeCloseTo(10, 6);
+
+    // Partly out to the left.
+    showIn(from + 30);
+    expect(lastMove()).toBeCloseTo(-30, 6);
+
+    // Measured where the neck is now, however far it has been scrolled.
+    showIn(0, 300, -from - 40);
+    expect(lastMove()).toBeCloseTo(-40, 6);
+
+    // A window narrower than the box shows its left-hand end.
+    showIn(from - 25, 50);
+    expect(lastMove()).toBeCloseTo(25, 6);
+
+    // Not again for the same box, whatever else changes.
+    moved.length = 0;
+    boxed({ labelMode: 'degrees' });
+    move(middleOf(container, 14));
+    expect(moved).toEqual([]);
+    rerender(
+      <Fretboard
+        selection={selection}
+        orientation={orientation}
+        box={boxOf({ first: 17, last: 20 })}
+      />,
+    );
+    expect(moved.length).toBeGreaterThan(0);
+    unmount();
+  },
+);

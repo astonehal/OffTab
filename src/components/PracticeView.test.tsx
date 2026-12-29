@@ -854,3 +854,60 @@ test('issue 13 AC18: with no whole box both buttons are unavailable and do nothi
   }
   expect(onSelect).not.toHaveBeenCalled();
 });
+
+/**
+ * Clicks the middle of a fret column, 0 being the open area. jsdom has no layout, so the neck is
+ * given 1000 px; the column is found from the drawn wires.
+ */
+function clickFret(fret: number) {
+  const drawn = fretboard()!;
+  vi.spyOn(drawn, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1000, 200));
+  // Nor any scrolling, which the new box asks for.
+  Object.assign(drawn.parentElement!, { scrollBy: () => {} });
+  const nut = parseFloat(drawn.querySelector('.fretboard-nut')!.getAttribute('x')!);
+  const edges = [
+    nut,
+    ...Array.from(drawn.querySelectorAll('.fretboard-wire'), (wire) =>
+      parseFloat(wire.getAttribute('x1')!),
+    ),
+  ];
+  const at = fret === 0 ? nut / 2 : (edges[fret - 1] + edges[fret]) / 2;
+  fireEvent.click(drawn, { clientX: at * 10 });
+}
+
+test('issue 13 AC20: a click on the neck shows the box of that fret', async () => {
+  await openBoxes();
+  const status = screen.getByRole('status');
+
+  clickFret(14);
+
+  expect(status.textContent).toBe('Position 4, frets 12-15');
+  expect(neck()).toMatch(/Position 4, frets 12-15$/);
+  expect(fullDots()).toBe(12);
+
+  choose('A Natural minor (Aeolian)');
+  choose('A Minor pentatonic');
+  clickFret(1);
+
+  expect(status.textContent).toBe('Position 4, frets 0-3');
+});
+
+test('issue 13 AC21: a click within the box, or on the full neck, changes nothing', async () => {
+  await openBoxes();
+
+  for (const fret of [5, 6, 7, 8]) {
+    clickFret(fret);
+    expect(positionText()).toBe('Position 1, frets 5-8');
+  }
+
+  fireEvent.click(option('Full neck'));
+  clickFret(14);
+  expect(positionText()).toBe('');
+  expect(fadedDots()).toHaveLength(0);
+  fireEvent.click(option('One position'));
+
+  expect(positionText()).toBe('Position 1, frets 5-8');
+  // The same click does change the box once the view is one position.
+  clickFret(14);
+  expect(positionText()).toBe('Position 4, frets 12-15');
+});

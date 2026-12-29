@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from 'react';
 import { boxText, type Box } from '../lib/boxes';
 import {
   highlightScale,
@@ -11,7 +12,9 @@ import {
   DOT_SIZE,
   dotX,
   fretCentreX,
+  fretAt,
   fretCountProblem,
+  fretSpan,
   markerFrets,
   markers,
   minNeckWidth,
@@ -71,6 +74,8 @@ export function Fretboard({
   selection,
   labelMode = 'names',
   box,
+  boxAt,
+  onSelectBox,
 }: {
   fretCount?: number;
   orientation?: Orientation;
@@ -78,7 +83,36 @@ export function Fretboard({
   labelMode?: LabelMode;
   /** The one position shown at full strength; without it, the whole neck is. */
   box?: Box;
+  /** The box a click on a fret would change to; without it, the neck is not clickable. */
+  boxAt?: (fret: number) => Box | undefined;
+  onSelectBox?: (box: Box) => void;
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const neckRef = useRef<SVGSVGElement>(null);
+  // Where the pointer is across the window, so that a scroll can tell what has moved under it.
+  const pointerX = useRef<number | undefined>(undefined);
+  const [hovered, setHovered] = useState<number>();
+
+  // Another box, or the same one on a turned or resized neck, is scrolled into view.
+  const scaleId = selection?.scale.id;
+  const anchorFret = box?.anchorFret;
+  const first = box?.frets?.first;
+  const last = box?.frets?.last;
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current;
+    const drawing = neckRef.current;
+    if (!scroller || !drawing || first === undefined || last === undefined) return;
+    const { from, to } = fretSpan({ first, last }, fretCount, orientation);
+    const neckRect = drawing.getBoundingClientRect();
+    const view = scroller.getBoundingClientRect();
+    const under = neckRect.left + from * neckRect.width - view.left;
+    const over = neckRect.left + to * neckRect.width - view.right;
+    // Never past the box's left end, when it is wider than the view. Only the neck's own box is
+    // scrolled, so that the page stays where it is.
+    const delta = under < 0 ? under : Math.max(0, Math.min(over, under));
+    if (delta !== 0) scroller.scrollBy({ left: delta });
+  }, [scaleId, anchorFret, first, last, fretCount, orientation]);
+
   const problem = fretCountProblem(fretCount);
   if (problem) return <p className="message">{problem}</p>;
 
@@ -108,8 +142,20 @@ export function Fretboard({
   if (box) name = `${name}. ${boxText(box)}`;
   const inBox = box && new Set(box.dots.map((dot) => `${dot.string}-${dot.fret}`));
 
+  const fretUnder = (clientX: number) => {
+    const rect = neckRef.current!.getBoundingClientRect();
+    return fretAt((clientX - rect.left) / rect.width, fretCount, orientation);
+  };
+  const point = (clientX: number | undefined) => {
+    pointerX.current = clientX;
+    setHovered(clientX === undefined ? undefined : fretUnder(clientX));
+  };
+  const clickable = hovered !== undefined && boxAt?.(hovered) !== undefined;
+
   const neck = (
     <div
+      ref={scrollRef}
+      onScroll={() => point(pointerX.current)}
       className={
         orientation === 'left-handed' ? 'fretboard-scroll left-handed' : 'fretboard-scroll'
       }
@@ -134,13 +180,22 @@ export function Fretboard({
           </text>
         ))}
       </svg>
+      {/* A shortcut for the mouse: the position buttons reach every box. */}
       <svg
+        ref={neckRef}
+        onClick={(event) => {
+          const fret = fretUnder(event.clientX);
+          const chosen = fret === undefined ? undefined : boxAt?.(fret);
+          if (chosen) onSelectBox?.(chosen);
+        }}
+        onPointerMove={(event) => point(event.clientX)}
+        onPointerLeave={() => point(undefined)}
         className="fretboard"
         width="100%"
         height={NECK_HEIGHT}
         role="img"
         aria-label={name}
-        style={{ minWidth: minNeckWidth(fretCount) }}
+        style={{ minWidth: minNeckWidth(fretCount), cursor: clickable ? 'pointer' : undefined }}
       >
         <rect className="fretboard-neck" width="100%" height="100%" />
         {frets.map((fret) => (

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Track } from '../data/trackLibrary';
-import { positionBoxes, type ViewMode } from '../lib/boxes';
+import { boxAtFret, positionBoxes, type Box, type ViewMode } from '../lib/boxes';
 import type { LabelMode } from '../lib/fretboardNotes';
 import { DEFAULT_FRET_COUNT } from '../lib/fretboardLayout';
 import { errorLines, formatKey, formatTempo } from '../lib/library';
@@ -164,6 +164,8 @@ function ScaleFretboard({
   // -1 when no box is whole, which leaves both neighbours undefined.
   const index = set && box ? set.boxes.indexOf(box) : -1;
 
+  const select = (chosen: Box) => setAnchor(chosen.anchorFret);
+
   return (
     <>
       <div className="fretboard-controls">
@@ -179,13 +181,19 @@ function ScaleFretboard({
         <LabelToggle value={labelMode} onChange={onLabelModeChange} />
         <ViewToggle value={viewMode} onChange={onViewModeChange} />
       </div>
-      <Fretboard selection={selection} labelMode={labelMode} box={box} />
+      <Fretboard
+        selection={selection}
+        labelMode={labelMode}
+        box={box}
+        boxAt={set && box ? (fret) => boxAtFret(set.boxes, box, fret) : undefined}
+        onSelectBox={select}
+      />
       {/* Below the neck, so that the neck keeps its place when box mode starts. */}
       <PositionControls
         box={box}
         lower={index > 0 ? set?.boxes[index - 1] : undefined}
         higher={index >= 0 ? set?.boxes[index + 1] : undefined}
-        onSelect={(chosen) => setAnchor(chosen.anchorFret)}
+        onSelect={select}
       />
     </>
   );
