@@ -535,3 +535,38 @@ test('issue 12 AC5: the app started again is back on note names', async () => {
   expect((await radio('Note names')).checked).toBe(true);
   expect((await radio('Degrees')).checked).toBe(false);
 });
+
+const isChecked = async (name: string) => (await radio(name)).checked;
+const positionText = () => screen.getByRole('status').textContent;
+
+test('issue 13 AC12: box mode stays on after leaving Practice and returning', async () => {
+  stubTracks();
+  renderAt('/practice?track=song.mp3');
+  fireEvent.click(await radio('One position'));
+  fireEvent.click(screen.getByRole('button', { name: 'Higher position' }));
+  const moved = positionText();
+
+  for (const away of ['Library', 'Review']) {
+    fireEvent.click(navLink(away));
+    expect(screen.queryByRole('radio')).toBeNull();
+    fireEvent.click(navLink('Practice'));
+
+    expect(await isChecked('One position')).toBe(true);
+    expect(positionText()).toMatch(/^Position 1, frets /);
+    expect(positionText()).not.toBe(moved);
+  }
+});
+
+test('issue 13 AC11: the app started again is back on the full neck', async () => {
+  stubTracks();
+  const first = renderAt('/practice?track=song.mp3');
+  fireEvent.click(await radio('One position'));
+  expect(await isChecked('One position')).toBe(true);
+
+  // As near a reload as jsdom gets: nothing of the first run is left but what it stored.
+  first.unmount();
+  renderApp();
+
+  expect(await isChecked('Full neck')).toBe(true);
+  expect(screen.queryByRole('button', { name: /position/ })).toBeNull();
+});

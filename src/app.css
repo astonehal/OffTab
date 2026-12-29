@@ -400,7 +400,7 @@ a.row:hover {
   font-size: 0.9rem;
 }
 
-/* The label toggle goes on its own line when it does not fit beside the picker. */
+/* A toggle goes on the next line when it does not fit beside what is before it. */
 .fretboard-controls {
   display: flex;
   flex-wrap: wrap;
@@ -413,7 +413,7 @@ a.row:hover {
 
 /* The label moves above the control when they do not fit side by side. */
 .scale-picker,
-.label-toggle {
+.pill-toggle {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -434,7 +434,7 @@ a.row:hover {
 }
 
 /* A two-part pill, like the top navigation. */
-.label-options {
+.pill-options {
   display: flex;
   gap: 0.25rem;
   padding: 0.3rem;
@@ -443,14 +443,14 @@ a.row:hover {
   background: var(--bg);
 }
 
-.label-options label {
+.pill-options label {
   position: relative;
   display: flex;
   cursor: pointer;
 }
 
 /* Out of sight, but still there for the keyboard and screen readers. */
-.label-options input {
+.pill-options input {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -458,7 +458,7 @@ a.row:hover {
   opacity: 0;
 }
 
-.label-options input + span {
+.pill-options input + span {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -473,7 +473,7 @@ a.row:hover {
 }
 
 /* An unseen bold copy, so that a part is as wide when current as when not. */
-.label-options input + span::after {
+.pill-options input + span::after {
   content: attr(data-text);
   height: 0;
   overflow: hidden;
@@ -481,21 +481,62 @@ a.row:hover {
   font-weight: 700;
 }
 
-.label-options input:not(:checked) + span:hover {
+.pill-options input:not(:checked) + span:hover {
   background: var(--surface-raised);
   color: var(--text);
 }
 
 /* Filled and heavier, so the current choice does not rely on colour alone. */
-.label-options input:checked + span {
+.pill-options input:checked + span {
   background: var(--accent);
   color: var(--on-accent);
   font-weight: 700;
 }
 
-.label-options input:focus-visible + span {
+.pill-options input:focus-visible + span {
   outline: 3px solid var(--accent-strong);
   outline-offset: 2px;
+}
+
+/* Empty on the full neck, so it takes no room there. */
+.position-controls.shown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem 1rem;
+  max-width: 100%;
+  margin-top: 1rem;
+}
+
+/* Wide enough for the longest text, so that the buttons do not move as it changes. */
+.position-controls.shown .position-text {
+  min-width: 14rem;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.position-button {
+  padding: 0.35rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.position-button:hover {
+  border-color: var(--accent);
+}
+
+/* A dashed edge and muted text, still readable, so it does not rely on colour alone. */
+.position-button[aria-disabled='true'] {
+  border-style: dashed;
+  border-color: var(--border);
+  color: var(--text-muted);
+  cursor: default;
 }
 
 /* Below the neck's minimum width it scrolls inside this box, not the page. */
@@ -553,6 +594,11 @@ a.row:hover {
 .fretboard-notes {
   pointer-events: none;
   user-select: none;
+}
+
+/* Outside the box of the position shown. */
+.fretboard-note.faded {
+  opacity: 0.35;
 }
 
 .fretboard-note circle {

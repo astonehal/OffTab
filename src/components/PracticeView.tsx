@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { Track } from '../data/trackLibrary';
+import { positionBoxes, type ViewMode } from '../lib/boxes';
 import type { LabelMode } from '../lib/fretboardNotes';
+import { DEFAULT_FRET_COUNT } from '../lib/fretboardLayout';
 import { errorLines, formatKey, formatTempo } from '../lib/library';
 import { scalesForKey, type KeyScales } from '../lib/theory/key';
 import { libraryUrl, splitTrackPath } from '../lib/trackPath';
@@ -9,17 +11,21 @@ import { PracticeIcon } from './icons';
 import { LabelToggle } from './LabelToggle';
 import { Link } from './Link';
 import { useLocation } from './navigation';
+import { PositionControls } from './PositionControls';
 import { ScalePicker } from './ScalePicker';
 import { useTrackListing } from './useTrackListing';
 import { ViewPanel } from './ViewPanel';
+import { ViewToggle } from './ViewToggle';
 
-/** The label choice is the app's, so that it is kept while this view is not shown. */
-interface LabelProps {
+/** The label and view choices are the app's, so that they are kept while this view is not shown. */
+interface ChoiceProps {
   labelMode: LabelMode;
   onLabelModeChange: (mode: LabelMode) => void;
+  viewMode: ViewMode;
+  onViewModeChange: (mode: ViewMode) => void;
 }
 
-export function PracticeView(props: LabelProps) {
+export function PracticeView(props: ChoiceProps) {
   const { search } = useLocation();
   const path = new URLSearchParams(search).get('track');
 
@@ -46,7 +52,7 @@ function LibraryLink() {
 }
 
 /** Lists the track's folder, so the sidecar is read again on every visit. */
-function SelectedTrack({ path, ...labels }: { path: string } & LabelProps) {
+function SelectedTrack({ path, ...choices }: { path: string } & ChoiceProps) {
   const { folder, fileName } = splitTrackPath(path);
   const { listing, retry } = useTrackListing(folder);
 
@@ -91,10 +97,10 @@ function SelectedTrack({ path, ...labels }: { path: string } & LabelProps) {
       </>
     );
   }
-  return <TrackDetails track={track} {...labels} />;
+  return <TrackDetails track={track} {...choices} />;
 }
 
-function TrackDetails({ track, ...labels }: { track: Track } & LabelProps) {
+function TrackDetails({ track, ...choices }: { track: Track } & ChoiceProps) {
   const { sidecar } = track;
 
   if (!sidecar.ok) {
@@ -130,7 +136,7 @@ function TrackDetails({ track, ...labels }: { track: Track } & LabelProps) {
       </dl>
       {offered.ok ? (
         // Keyed by the track, so that another track never starts with this one's choice.
-        <ScaleFretboard key={track.path} keyScales={offered.value} {...labels} />
+        <ScaleFretboard key={track.path} keyScales={offered.value} {...choices} />
       ) : (
         <Fretboard />
       )}
@@ -144,17 +150,43 @@ function ScaleFretboard({
   keyScales: { root, scales },
   labelMode,
   onLabelModeChange,
-}: { keyScales: KeyScales } & LabelProps) {
+  viewMode,
+  onViewModeChange,
+}: { keyScales: KeyScales } & ChoiceProps) {
   const [scaleId, setScaleId] = useState(scales[0].scale.id);
+  // The chosen box, by its anchor; none is the scale's first. Kept while the full neck shows.
+  const [anchor, setAnchor] = useState<number>();
   const scale = scales.find((entry) => entry.scale.id === scaleId)?.scale;
+  const selection = scale && { root, scale };
+  const set =
+    viewMode === 'box' && selection ? positionBoxes(selection, DEFAULT_FRET_COUNT) : undefined;
+  const box = set && (set.boxes.find((entry) => entry.anchorFret === anchor) ?? set.initial);
+  // -1 when no box is whole, which leaves both neighbours undefined.
+  const index = set && box ? set.boxes.indexOf(box) : -1;
 
   return (
     <>
       <div className="fretboard-controls">
-        <ScalePicker root={root} scales={scales} value={scaleId} onChange={setScaleId} />
+        <ScalePicker
+          root={root}
+          scales={scales}
+          value={scaleId}
+          onChange={(id) => {
+            setScaleId(id);
+            setAnchor(undefined);
+          }}
+        />
         <LabelToggle value={labelMode} onChange={onLabelModeChange} />
+        <ViewToggle value={viewMode} onChange={onViewModeChange} />
       </div>
-      <Fretboard selection={scale && { root, scale }} labelMode={labelMode} />
+      <Fretboard selection={selection} labelMode={labelMode} box={box} />
+      {/* Below the neck, so that the neck keeps its place when box mode starts. */}
+      <PositionControls
+        box={box}
+        lower={index > 0 ? set?.boxes[index - 1] : undefined}
+        higher={index >= 0 ? set?.boxes[index + 1] : undefined}
+        onSelect={(chosen) => setAnchor(chosen.anchorFret)}
+      />
     </>
   );
 }

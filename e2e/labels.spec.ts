@@ -805,6 +805,7 @@ for (const { tonic, mode, scale } of [
                 name: 'Labels',
                 radios: [`Note names: ${shown === 'names'}`, `Degrees: ${shown === 'degrees'}`],
               },
+              { name: 'View', radios: ['Full neck: true', 'One position: false'] },
             ],
             images: [neckName(scale, shown)],
           });

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { positionBoxes } from '../lib/boxes';
 import type { ScaleSelection } from '../lib/fretboardNotes';
 import { parseNote } from '../lib/theory/note';
 import { findScale } from '../lib/theory/scale';
@@ -608,4 +609,72 @@ test('issue 12 AC10: the neck name lists what the dots show', () => {
   expect(screen.getByRole('img').getAttribute('aria-label')).toBe(
     `${start} degrees: 1, b3, 4, 5, b7; root A`,
   );
+});
+
+/** Each dot as "string:fret label", read from where it is drawn. */
+function drawnDots(container: HTMLElement) {
+  const neck = parts(container);
+  return [...container.querySelectorAll('svg.fretboard-note')].map((dot) => {
+    const x = percent(dot, 'x');
+    // Left of the nut is the open string.
+    const fret = x < neck.nutX ? 0 : fretOf(x, neck);
+    const string = (number(dot, 'y') - 20) / 32 + 1;
+    return {
+      place: `${string}:${fret} ${dot.textContent}`,
+      faded: dot.classList.contains('faded'),
+    };
+  });
+}
+const places = (dots: ReturnType<typeof drawnDots>, faded: boolean) =>
+  dots.filter((dot) => dot.faded === faded).map((dot) => dot.place);
+
+function initialBox(root: string, id: string, fretCount: number) {
+  const set = positionBoxes(selectionOf(root, id), fretCount);
+  if (!set) throw new Error(`${root} ${id} cannot be highlighted`);
+  return set.initial;
+}
+
+test('issue 13 AC8: the dots outside the box are faded and otherwise unchanged', () => {
+  const selection = selectionOf('A', 'minor-pentatonic');
+  const { container, rerender } = show({ selection });
+  const all = drawnDots(container);
+  expect(places(all, true)).toEqual([]);
+
+  rerender(<Fretboard selection={selection} box={initialBox('A', 'minor-pentatonic', 22)} />);
+  const boxed = drawnDots(container);
+
+  expect(places(boxed, false)).toEqual([
+    ...['6:5 A', '6:8 C'],
+    ...['5:5 D', '5:7 E'],
+    ...['4:5 G', '4:7 A'],
+    ...['3:5 C', '3:7 D'],
+    ...['2:5 E', '2:8 G'],
+    ...['1:5 A', '1:8 C'],
+  ]);
+  expect(boxed.map((dot) => dot.place)).toEqual(all.map((dot) => dot.place));
+  expect(places(boxed, true)).toHaveLength(all.length - 12);
+});
+
+test('issue 13 AC16: the neck name ends with the position and frets of the box', () => {
+  const selection = selectionOf('A', 'minor-pentatonic');
+  show({ selection, box: initialBox('A', 'minor-pentatonic', 22) });
+
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe(
+    'Guitar fretboard, 6 strings, 22 frets, right-handed, showing A Minor pentatonic: ' +
+      'A, C, D, E, G; root A. Position 1, frets 5-8',
+  );
+});
+
+test('issue 13 AC18: a box with no dot on a very short neck leaves every dot faded', () => {
+  const selection = selectionOf('A', 'minor-pentatonic');
+  const { container } = show({
+    selection,
+    fretCount: 2,
+    box: initialBox('A', 'minor-pentatonic', 2),
+  });
+  const dots = drawnDots(container);
+
+  expect(dots.length).toBeGreaterThan(0);
+  expect(places(dots, false)).toEqual([]);
+  expect(screen.getByRole('img').getAttribute('aria-label')).toMatch(/root A\. Position 1$/);
 });

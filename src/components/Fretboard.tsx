@@ -1,3 +1,4 @@
+import { boxText, type Box } from '../lib/boxes';
 import {
   highlightScale,
   noteLabels,
@@ -39,10 +40,10 @@ const percent = (fraction: number) => `${fraction * 100}%`;
  * A root is a rounded square and any other note a circle. The nested svg places the dot by
  * percentage while its shape and label are sized in pixels.
  */
-function Dot({ dot, x, label }: { dot: NoteDot; x: string; label: string }) {
+function Dot({ dot, x, label, faded }: { dot: NoteDot; x: string; label: string; faded: boolean }) {
   return (
     <svg
-      className={dot.isRoot ? 'fretboard-note root' : 'fretboard-note'}
+      className={`fretboard-note${dot.isRoot ? ' root' : ''}${faded ? ' faded' : ''}`}
       x={x}
       y={stringY(dot.string)}
       overflow="visible"
@@ -69,11 +70,14 @@ export function Fretboard({
   orientation = 'right-handed',
   selection,
   labelMode = 'names',
+  box,
 }: {
   fretCount?: number;
   orientation?: Orientation;
   selection?: ScaleSelection;
   labelMode?: LabelMode;
+  /** The one position shown at full strength; without it, the whole neck is. */
+  box?: Box;
 }) {
   const problem = fretCountProblem(fretCount);
   if (problem) return <p className="message">{problem}</p>;
@@ -101,6 +105,8 @@ export function Fretboard({
       spellingProblem = `Cannot show ${scale}: ${highlight.error.message}.`;
     }
   }
+  if (box) name = `${name}. ${boxText(box)}`;
+  const inBox = box && new Set(box.dots.map((dot) => `${dot.string}-${dot.fret}`));
 
   const neck = (
     <div
@@ -185,6 +191,7 @@ export function Fretboard({
                 dot={dot}
                 label={noteTexts[dot.noteIndex]}
                 x={percent(dotX(dot.fret, fretCount, orientation))}
+                faded={inBox !== undefined && !inBox.has(`${dot.string}-${dot.fret}`)}
               />
             ))}
           </g>
