@@ -44,7 +44,8 @@ A documentation-only task needs no failing test; say so in its Notes.
    constants, or only compare two copies of the same rule.
    A Playwright spec written in this phase also follows "Browser facts" and "Coverage principle"
    in `phase4-testing.md`: see each clause of the AC fail on a plausible wrong result (mirrored,
-   reordered, wrong size), not only on a missing one.
+   reordered, wrong size), not only on a missing one. List in the task's Notes every stand-in, and
+   every clause, mode or built-app run not seen to fail this way.
 6. Run `verify.sh --no-e2e`; when every check passes, commit with the test:
    `feat(issue-<n>): T<k> <summary>`. Review fixes use the phase 5 message.
 

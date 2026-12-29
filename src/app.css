@@ -400,15 +400,26 @@ a.row:hover {
   font-size: 0.9rem;
 }
 
+/* The label toggle goes on its own line when it does not fit beside the picker. */
+.fretboard-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem 1.5rem;
+  max-width: 100%;
+  margin-top: 1.25rem;
+}
+
 /* The label moves above the control when they do not fit side by side. */
-.scale-picker {
+.scale-picker,
+.label-toggle {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 0.35rem 0.75rem;
   max-width: 100%;
-  margin-top: 1.25rem;
   color: var(--text-muted);
 }
 
@@ -420,6 +431,71 @@ a.row:hover {
   background: var(--bg);
   color: var(--text);
   font: inherit;
+}
+
+/* A two-part pill, like the top navigation. */
+.label-options {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+}
+
+.label-options label {
+  position: relative;
+  display: flex;
+  cursor: pointer;
+}
+
+/* Out of sight, but still there for the keyboard and screen readers. */
+.label-options input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.label-options input + span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.25rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+/* An unseen bold copy, so that a part is as wide when current as when not. */
+.label-options input + span::after {
+  content: attr(data-text);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 700;
+}
+
+.label-options input:not(:checked) + span:hover {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+/* Filled and heavier, so the current choice does not rely on colour alone. */
+.label-options input:checked + span {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.label-options input:focus-visible + span {
+  outline: 3px solid var(--accent-strong);
+  outline-offset: 2px;
 }
 
 /* Below the neck's minimum width it scrolls inside this box, not the page. */
