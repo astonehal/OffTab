@@ -92,4 +92,4 @@ Settled by the user at the first gate (2026-12-29): five CAGED positions for eve
 2. Where neighbouring boxes overlap, should a click go by fret alone and pick the box whose middle is nearest (AC21)? Recommended: yes. In A minor pentatonic, clicking fret 14 gives position 4 (12-15) rather than 5 (14-17).
 3. Should clicking do nothing in full-neck mode (AC21)? Recommended: yes. The view then only changes with the "View" control.
 
-## Status: DRAFT
+## Status: APPROVED
