@@ -232,8 +232,9 @@ async function tabTo(page: Page, target: Locator) {
 const scrollLeft = (page: Page) => scrollBox(page).evaluate((box) => box.scrollLeft);
 
 /**
- * How many pixels differ visibly between two screenshots. Chromium redraws a scroll box that was
- * clicked with a few edges one step of 255 off, so differences of 2 or less do not count.
+ * How many pixels differ visibly between two screenshots. With a drop-down on the page, Chromium
+ * may draw the edges of the neck's lines up to 18 steps of 255 differently from one screenshot to
+ * the next, with nothing touched, so differences of 24 or less do not count.
  */
 const changedPixels = (page: Page, first: Buffer, second: Buffer) =>
   page.evaluate(
@@ -249,7 +250,7 @@ const changedPixels = (page: Page, first: Buffer, second: Buffer) =>
         }),
       );
       if (a.length !== b.length) return Math.max(a.length, b.length);
-      return a.filter((value, index) => Math.abs(value - b[index]) > 2).length;
+      return a.filter((value, index) => Math.abs(value - b[index]) > 24).length;
     },
     [first.toString('base64'), second.toString('base64')],
   );

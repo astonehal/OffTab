@@ -240,7 +240,8 @@ async function expectLabelsInside(page: Page) {
       for (let y = Math.ceil(clip.y); y < Math.floor(clip.y + clip.height); y += 1) {
         for (let x = Math.ceil(clip.x); x < Math.floor(clip.x + clip.width); x += 1) {
           const at = (y * a.width + x) * 4;
-          if ([0, 1, 2].every((c) => Math.abs(a.data[at + c] - b.data[at + c]) <= 2)) continue;
+          // The neck's line edges may differ this much between any two screenshots.
+          if ([0, 1, 2].every((c) => Math.abs(a.data[at + c] - b.data[at + c]) <= 24)) continue;
           const index = dots.findIndex((dot) => {
             const dx = Math.abs(x + 0.5 - dot.x);
             const dy = Math.abs(y + 0.5 - dot.y);
