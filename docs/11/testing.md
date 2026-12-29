@@ -41,4 +41,4 @@ No product defect was found.
 
 At 0ea685d, clean tree: lint, typecheck, test (1141 passed), build and test:e2e (256 passed, 26 skipped) all exit=0. `picker.spec.ts --repeat-each=3`: 132 passed (tester's run).
 
-## Status: DRAFT
+## Status: APPROVED
