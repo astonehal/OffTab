@@ -318,6 +318,35 @@ test('issue 9 AC1 AC2 AC3 AC9: the default neck is a right-handed SVG that keeps
   expect(await readMark(page)).toBe('kept');
 });
 
+/**
+ * The computed styles that show on the scroll box and everything in it. Catches what the
+ * screenshot tolerance lets through, such as a hover background in one of the app's own colours.
+ */
+const paintedStyles = (page: Page) =>
+  scrollBox(page).evaluate((box) =>
+    [box, ...box.querySelectorAll('*')].map((element) => {
+      const style = getComputedStyle(element);
+      return [
+        'fill',
+        'stroke',
+        'stroke-width',
+        'color',
+        'background-color',
+        'background-image',
+        'border-color',
+        'box-shadow',
+        'outline',
+        'opacity',
+        'visibility',
+        'display',
+        'filter',
+        'transform',
+      ]
+        .map((name) => `${name}: ${style.getPropertyValue(name)}`)
+        .join('; ');
+    }),
+  );
+
 test('issue 9 AC4: clicking and hovering change nothing, and there are no controls or names', async ({
   page,
 }, testInfo) => {
@@ -346,6 +375,7 @@ test('issue 9 AC4: clicking and hovering change nothing, and there are no contro
     const picture = () => page.screenshot({ clip, animations: 'disabled' });
     await page.mouse.move(0, 0);
     const before = await picture();
+    const styles = await paintedStyles(page);
     const markup = await scrollBox(page).innerHTML();
     await neck(page).evaluate((svg) => {
       svg.addEventListener('click', () => svg.setAttribute('data-clicks', 'seen'), { once: true });
@@ -359,6 +389,7 @@ test('issue 9 AC4: clicking and hovering change nothing, and there are no contro
     for (const point of points) {
       await page.mouse.move(point.x, point.y);
       expect(await changedPixels(page, before, await picture())).toBe(0);
+      expect(await paintedStyles(page)).toEqual(styles);
       // Screenshots leave out the pointer, which must not suggest there is something to click.
       const cursor = await page.evaluate(
         ({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)!).cursor,
@@ -367,6 +398,7 @@ test('issue 9 AC4: clicking and hovering change nothing, and there are no contro
       expect(cursor).toBe('auto');
       await page.mouse.click(point.x, point.y);
       expect(await changedPixels(page, before, await picture())).toBe(0);
+      expect(await paintedStyles(page)).toEqual(styles);
     }
 
     // Positive control: the clicks did reach the neck.
