@@ -852,6 +852,19 @@ test('issue 10 AC16: left-handed and other fret counts keep each number over its
         await page.setViewportSize({ width, height: 900 });
         expect(await expectNumbersOverMarkers(page)).toEqual(frets);
       }
+      // Still over their frets part way along and at the far end, at the narrowest width.
+      await page.setViewportSize({ width: 360, height: 900 });
+      for (const part of [0.5, 1]) {
+        const scrolled = await scrollBox(page).evaluate((box, part) => {
+          const towardsEnd = box.classList.contains('left-handed') ? -1 : 1;
+          box.scrollLeft = towardsEnd * part * (box.scrollWidth - box.clientWidth);
+          return box.scrollLeft;
+        }, part);
+        expect(Math.sign(scrolled)).toBe(orientation === 'left-handed' ? -1 : 1);
+        expect(await expectNumbersOverMarkers(page)).toEqual(frets);
+      }
+      // Back to the start, for the next case.
+      await scrollBox(page).evaluate((box) => (box.scrollLeft = 0));
       // Not mirrored by the box, which is right-to-left when left-handed.
       for (const text of await scrollBox(page).locator('.fretboard-numbers text').all()) {
         await expect(text).toHaveCSS('direction', 'ltr');

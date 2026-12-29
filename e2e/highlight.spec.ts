@@ -1,6 +1,8 @@
 import { expect, test as base, type Page, type TestInfo } from '@playwright/test';
 import type { ScaleSelection } from '../src/lib/fretboardNotes';
-import { SCALES } from '../src/lib/theory/scale';
+import { findPositions } from '../src/lib/theory/fretboard';
+import { formatNote } from '../src/lib/theory/note';
+import { SCALES, scaleNotes } from '../src/lib/theory/scale';
 import { libraryUrl } from '../src/lib/trackPath';
 import { sidecar, trackFolder } from './trackFixtures';
 
@@ -390,6 +392,7 @@ test('issue 10 AC2 AC9: dots are painted over the neck with contrast, and roots 
   const labelColours = await neck(page)
     .locator('.fretboard-note text')
     .evaluateAll((texts) => texts.map((text) => getComputedStyle(text).fill));
+  const lettered = await page.screenshot();
   // Without the labels, so that the pixels sampled are the dot's own.
   await page.addStyleTag({ content: '.fretboard-note text { visibility: hidden }' });
   const picture = await page.screenshot();
@@ -399,14 +402,18 @@ test('issue 10 AC2 AC9: dots are painted over the neck with contrast, and roots 
   };
 
   const samples = await page.evaluate(
-    async ({ data, dots, bare, labelColours }) => {
-      const image = new Image();
-      image.src = `data:image/png;base64,${data}`;
-      await image.decode();
-      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
-      context.drawImage(image, 0, 0);
-      const pixel = (x: number, y: number) =>
-        Array.from(context.getImageData(Math.floor(x), Math.floor(y), 1, 1).data.slice(0, 3));
+    async ({ data, lettered, dots, bare, labelColours }) => {
+      const load = async (png: string) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${png}`;
+        await image.decode();
+        const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+        context.drawImage(image, 0, 0);
+        return (x: number, y: number) =>
+          Array.from(context.getImageData(Math.floor(x), Math.floor(y), 1, 1).data.slice(0, 3));
+      };
+      const pixel = await load(data);
+      const labelled = await load(lettered);
       // WCAG 2 relative luminance and contrast ratio.
       const luminance = (rgb: number[]) => {
         const [r, g, b] = rgb.map((channel) => {
@@ -423,8 +430,16 @@ test('issue 10 AC2 AC9: dots are painted over the neck with contrast, and roots 
       const neckColour = pixel(bare.x, bare.y);
       return dots.map((dot, index) => {
         const fill = pixel(dot.x, dot.y - 5);
+        // The label as painted: its strongest pixel, in the middle of the dot.
+        let painted = 1;
+        for (let dx = -7; dx <= 7; dx += 1) {
+          for (let dy = -5; dy <= 5; dy += 1) {
+            painted = Math.max(painted, contrast(labelled(dot.x + dx, dot.y + dy), fill));
+          }
+        }
         return {
           label: dot.label,
+          painted,
           square: dot.square,
           againstNeck: contrast(fill, neckColour),
           labelAgainstDot: contrast(labelColours[index].match(/\d+/g)!.map(Number), fill),
@@ -441,12 +456,19 @@ test('issue 10 AC2 AC9: dots are painted over the neck with contrast, and roots 
         };
       });
     },
-    { data: picture.toString('base64'), dots: drawn.dots, bare, labelColours },
+    {
+      data: picture.toString('base64'),
+      lettered: lettered.toString('base64'),
+      dots: drawn.dots,
+      bare,
+      labelColours,
+    },
   );
 
   for (const sample of samples) {
     expect(sample.againstNeck, sample.label).toBeGreaterThanOrEqual(3);
     expect(sample.labelAgainstDot, sample.label).toBeGreaterThanOrEqual(4.5);
+    expect(sample.painted, sample.label).toBeGreaterThanOrEqual(4.5);
     expect(sample.overString, sample.label).toBe(true);
     expect(sample.square, sample.label).toBe(sample.label === 'A');
     expect(sample.corners, sample.label).toBe(sample.label === 'A' ? 4 : 0);
@@ -701,4 +723,108 @@ test('issue 10 AC12: a scale that cannot be spelled empties the neck and says wh
   // The rest of the view still works.
   await page.getByRole('link', { name: 'Go to the Library' }).click();
   await expect(page.getByRole('heading', { level: 2 })).toHaveText('Library');
+});
+
+// Neither C major nor A minor has a sharp or flat tonic, which the view could lose.
+for (const { tonic, mode, line, spelling } of [
+  {
+    tonic: 'Bb',
+    mode: 'minor',
+    line: 'Scale: Bb Natural minor (Aeolian)',
+    spelling: { Bb: 10, C: 0, Db: 1, Eb: 3, F: 5, Gb: 6, Ab: 8 },
+  },
+  {
+    tonic: 'F#',
+    mode: 'major',
+    line: 'Scale: F# Major',
+    spelling: { 'F#': 6, 'G#': 8, 'A#': 10, B: 11, 'C#': 1, 'D#': 3, 'E#': 5 },
+  },
+]) {
+  test(`issue 10 AC14 AC15 AC5: an opened ${tonic} ${mode} track keeps the tonic's sharp or flat`, async ({
+    page,
+  }, testInfo) => {
+    await openTrack(page, testInfo, tonic, mode);
+
+    await expect(page.getByText(line, { exact: true })).toBeVisible();
+    expect(readDots(await measure(page))).toEqual(expectedDots(spelling, tonic));
+    await expect(neck(page)).toHaveAccessibleName(
+      `${PLAIN_NAME}, showing ${line.slice('Scale: '.length)}: ${Object.keys(spelling).join(', ')}; root ${tonic}`,
+    );
+  });
+}
+
+test('issue 10 AC4: every scale is drawn as the mapping engine finds it', async ({
+  page,
+}, testInfo) => {
+  devOnly(testInfo);
+  await openHarness(page);
+  const roots = [
+    { letter: 'C', alter: 0 },
+    { letter: 'F', alter: 1 },
+    { letter: 'B', alter: -1 },
+  ] as const;
+  let compared = 0;
+
+  for (const [index, candidate] of SCALES.entries()) {
+    for (const [turn, root] of roots.entries()) {
+      const fretCount = [22, 12, 36][(index + turn) % 3];
+      const orientation = turn === 1 ? 'left-handed' : 'right-handed';
+      await test.step(`${formatNote(root)} ${candidate.id}, ${fretCount} frets`, async () => {
+        const notes = scaleNotes(root, candidate);
+        if (!notes.ok) return;
+        const positions = findPositions(notes.value, { frets: { first: 0, last: fretCount } });
+        if (!positions.ok) throw new Error(positions.error.message);
+        await show(page, { selection: { root, scale: candidate }, fretCount, orientation });
+        const drawn = readDots(await measure(page)).map((dot) => dot.replace(' root', ''));
+        expect(drawn.sort()).toEqual(
+          positions.value
+            .map((p) => `${p.string} ${p.fret} ${formatNote(notes.value[p.noteIndex])}`)
+            .sort(),
+        );
+        compared += 1;
+      });
+    }
+  }
+  // Not passing by skipping: nearly every one of these can be spelled.
+  expect(compared).toBeGreaterThanOrEqual(SCALES.length * 2);
+});
+
+test('issue 10 AC1 AC7 AC8: a 36 fret neck starts at its nut and keeps its dots while scrolled', async ({
+  page,
+}, testInfo) => {
+  devOnly(testInfo);
+  await openHarness(page);
+  const selection = select('D', 1, 'harmonic-minor');
+
+  for (const orientation of ['right-handed', 'left-handed'] as const) {
+    for (const width of [360, 800]) {
+      await test.step(`${orientation} ${width} px`, async () => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.reload();
+        await show(page, { selection, orientation, fretCount: 36 });
+        const start = await measure(page);
+        expect(start.box.scrollWidth).toBeGreaterThan(start.box.clientWidth);
+        expectStartInView(start);
+        expectOpenDotsClear(start, orientation === 'left-handed' ? 'right' : 'left');
+
+        // To the far end: a left-handed box is right-to-left, so it scrolls below zero.
+        const scrolled = await scrollBox(page).evaluate((box) => {
+          box.scrollLeft = box.classList.contains('left-handed')
+            ? -box.scrollWidth
+            : box.scrollWidth;
+          return box.scrollLeft;
+        });
+        expect(Math.sign(scrolled)).toBe(orientation === 'left-handed' ? -1 : 1);
+        const end = await measure(page);
+        expect(readDots(end)).toEqual(expectedDots(D_SHARP_HARMONIC_MINOR, 'D#', 36));
+        expectSizeAndNoOverlap(end);
+        // The last wire has come into the box.
+        const xs = end.wires.map((wire) => wire.x);
+        const last = orientation === 'left-handed' ? Math.min(...xs) : Math.max(...xs);
+        expect(last).toBeGreaterThanOrEqual(end.box.left);
+        expect(last).toBeLessThanOrEqual(end.box.right);
+        expect(await pageOverflow(page)).toBe(0);
+      });
+    }
+  }
 });
