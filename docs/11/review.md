@@ -27,4 +27,4 @@ Clean, with these accepted or known limits:
 
 At c70f6aa, clean tree: lint, typecheck, test (1141 passed), build and test:e2e (256 passed, 26 skipped) all exit=0.
 
-## Status: DRAFT
+## Status: APPROVED
