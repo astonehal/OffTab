@@ -1,12 +1,12 @@
-import { useId } from 'react';
 import type { LabelMode } from '../lib/fretboardNotes';
+import { PillToggle } from './PillToggle';
 
-const OPTIONS: { mode: LabelMode; text: string }[] = [
-  { mode: 'names', text: 'Note names' },
-  { mode: 'degrees', text: 'Degrees' },
+const OPTIONS: readonly { value: LabelMode; text: string }[] = [
+  { value: 'names', text: 'Note names' },
+  { value: 'degrees', text: 'Degrees' },
 ];
 
-/** What the dots say. Native radio buttons, drawn as a two-part pill. */
+/** What the dots say. */
 export function LabelToggle({
   value,
   onChange,
@@ -14,24 +14,5 @@ export function LabelToggle({
   value: LabelMode;
   onChange: (mode: LabelMode) => void;
 }) {
-  const id = useId();
-  return (
-    <div className="label-toggle" role="radiogroup" aria-labelledby={id}>
-      <span id={id}>Labels</span>
-      <span className="label-options">
-        {OPTIONS.map(({ mode, text }) => (
-          <label key={mode}>
-            <input
-              type="radio"
-              name={id}
-              checked={value === mode}
-              onChange={() => onChange(mode)}
-            />
-            {/* The attribute lets the style keep room for the bold text. */}
-            <span data-text={text}>{text}</span>
-          </label>
-        ))}
-      </span>
-    </div>
-  );
+  return <PillToggle caption="Labels" options={OPTIONS} value={value} onChange={onChange} />;
 }

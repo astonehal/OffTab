@@ -163,16 +163,6 @@ const dotShapes = (page: Page) =>
     });
   });
 
-/** A picture of the neck with its labels hidden: what is left is the neck and the dots. */
-async function unlabelledNeck(page: Page) {
-  const style = await page.addStyleTag({
-    content: '.fretboard-note text { visibility: hidden }',
-  });
-  const picture = await neck(page).screenshot();
-  await style.evaluate((element) => (element as Element).remove());
-  return picture;
-}
-
 /** Pixels differing by more than the 24 steps Chromium may vary a line's edge by. */
 const changedPixels = (page: Page, first: Buffer, second: Buffer) =>
   page.evaluate(
@@ -192,6 +182,25 @@ const changedPixels = (page: Page, first: Buffer, second: Buffer) =>
     },
     [first.toString('base64'), second.toString('base64')],
   );
+
+/**
+ * A picture of the neck with its labels hidden: what is left is the neck and the dots. Pictures are
+ * taken until two in a row agree: just after the neck changes, Chromium now and then draws one
+ * pixel on a rounded corner differently, once. A change the app makes stays in every picture.
+ */
+async function unlabelledNeck(page: Page) {
+  const style = await page.addStyleTag({
+    content: '.fretboard-note text { visibility: hidden }',
+  });
+  let picture = await neck(page).screenshot();
+  await expect(async () => {
+    const previous = picture;
+    picture = await neck(page).screenshot();
+    expect(await changedPixels(page, previous, picture)).toBe(0);
+  }).toPass({ intervals: [0], timeout: 5000 });
+  await style.evaluate((element) => (element as Element).remove());
+  return picture;
+}
 
 for (const { tonic, mode, scale } of [
   { tonic: 'C', mode: 'major', scale: 'C Major' },
@@ -805,6 +814,7 @@ for (const { tonic, mode, scale } of [
                 name: 'Labels',
                 radios: [`Note names: ${shown === 'names'}`, `Degrees: ${shown === 'degrees'}`],
               },
+              { name: 'View', radios: ['Full neck: true', 'One position: false'] },
             ],
             images: [neckName(scale, shown)],
           });

@@ -5,10 +5,14 @@ record takes, and later get fit and "catchiness" feedback. It is at an early sta
 lists your backing tracks, the Practice view shows a track's name, key and tempo, without playing it
 yet, and the Review view is still empty.
 
-Below the key and tempo, the Practice view draws a fretboard that highlights the key's default scale
-(Major for a major key, Natural minor for a minor key) with the root notes standing out, names that
-scale above the neck, and numbers the frets that have position markers. Choosing another scale is not
-possible yet.
+Below the key and tempo, the Practice view draws a fretboard that highlights a scale with the root
+notes standing out, and numbers the frets that have position markers. A dropdown chooses among the
+scales that suit the key, starting at Major for a major key and Natural minor for a minor key, and
+the dots can show note names or scale degrees.
+
+The "View" control switches between the full neck and one CAGED position: the other notes are faded,
+and the "Lower position" and "Higher position" buttons, or a click on the neck, move to another
+position. A position that would need a note below the open strings is not offered.
 
 ## Requirements
 

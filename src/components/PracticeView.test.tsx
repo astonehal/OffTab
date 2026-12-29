@@ -1,8 +1,12 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { StrictMode, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { positionBoxes, type ViewMode } from '../lib/boxes';
 import type { LabelMode } from '../lib/fretboardNotes';
 import type { ListedFile, TrackListing } from '../lib/library';
+import { parseNote } from '../lib/theory/note';
+import { findScale } from '../lib/theory/scale';
+import { PositionControls } from './PositionControls';
 import { PracticeView } from './PracticeView';
 
 interface Request {
@@ -67,14 +71,23 @@ function show(address: string) {
   return render(<Practice />, { wrapper: StrictMode });
 }
 
-/** Holds the label mode, as App does. */
+/** Holds the label and view modes, as App does. */
 function Practice() {
   const [labelMode, setLabelMode] = useState<LabelMode>('names');
-  return <PracticeView labelMode={labelMode} onLabelModeChange={setLabelMode} />;
+  const [viewMode, setViewMode] = useState<ViewMode>('full');
+  return (
+    <PracticeView
+      labelMode={labelMode}
+      onLabelModeChange={setLabelMode}
+      viewMode={viewMode}
+      onViewModeChange={setViewMode}
+    />
+  );
 }
 
 const latest = () => requests[requests.length - 1];
-const loading = () => screen.queryByRole('status');
+// The position text is a status region too, so loading is told by its words.
+const loading = () => screen.queryByText('Loading the track...');
 const libraryLink = () => screen.queryByRole('link', { name: 'Go to the Library' });
 
 async function settled() {
@@ -481,7 +494,7 @@ test('issue 12 AC5: an opened track starts on note names', async () => {
 test('issue 12 AC7: the toggle is two options in a group named Labels, above the neck', async () => {
   await openSong('C', 'major');
 
-  const radios = screen.getAllByRole<HTMLInputElement>('radio');
+  const radios = within(toggle()!).getAllByRole<HTMLInputElement>('radio');
   expect(radios).toEqual([option('Note names'), option('Degrees')]);
   expect(radios.every((radio) => toggle()!.contains(radio))).toBe(true);
   expect(new Set(radios.map((radio) => radio.name)).size).toBe(1);
@@ -610,4 +623,315 @@ test('issue 12 AC8: no toggle while loading or after a failure, and one once it 
     latest().reply(folderOf('', [audio('song.mp3'), sidecar('song.json', meta('E', 'minor', 70))])),
   );
   expect(toggle()).not.toBeNull();
+});
+
+const view = () => screen.queryByRole('radiogroup', { name: 'View' });
+const step = (name: 'Lower position' | 'Higher position') => screen.getByRole('button', { name });
+const positionText = () => screen.getByRole('status').textContent;
+const neck = () => fretboard()!.getAttribute('aria-label')!;
+const dots = () => document.querySelectorAll('svg.fretboard-note');
+const fadedDots = () => document.querySelectorAll('svg.fretboard-note.faded');
+const fullDots = () => dots().length - fadedDots().length;
+
+/** An A minor track, on A minor pentatonic in box mode. */
+async function openBoxes() {
+  await openSong('A', 'minor');
+  choose('A Minor pentatonic');
+  fireEvent.click(option('One position'));
+}
+
+test('issue 13 AC11: an opened track shows the full neck, with no position controls', async () => {
+  await openSong('A', 'minor');
+
+  expect(option('Full neck').checked).toBe(true);
+  expect(option('One position').checked).toBe(false);
+  expect(screen.queryByRole('button', { name: /position/ })).toBeNull();
+  expect(positionText()).toBe('');
+  expect(dots().length).toBeGreaterThan(0);
+  expect(fadedDots()).toHaveLength(0);
+});
+
+test('issue 13 AC16: the view is a group named View after the labels, above the neck', async () => {
+  await openSong('A', 'minor');
+
+  const radios = within(view()!).getAllByRole('radio');
+  expect(radios).toEqual([option('Full neck'), option('One position')]);
+  expect(toggle()!.compareDocumentPosition(view()!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(
+    view()!.compareDocumentPosition(fretboard()!) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+test('issue 13 AC1: switching fades all but position 1 and back, with no new request', async () => {
+  await openSong('A', 'minor');
+  choose('A Minor pentatonic');
+  const sent = requests.length;
+  const status = screen.getByRole('status');
+
+  fireEvent.click(option('One position'));
+
+  expect(fullDots()).toBe(12);
+  expect(fadedDots().length).toBeGreaterThan(0);
+  expect(neck()).toMatch(/root A\. Position 1 \(E shape\), frets 5-8$/);
+  // The same live region, so that the new text is announced.
+  expect(screen.getByRole('status')).toBe(status);
+  expect(status.textContent).toBe('Position 1 (E shape), frets 5-8');
+  expect(
+    fretboard()!.compareDocumentPosition(step('Higher position')) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+
+  fireEvent.click(option('Full neck'));
+
+  expect(fadedDots()).toHaveLength(0);
+  expect(neck()).toMatch(/root A$/);
+  expect(status.textContent).toBe('');
+  expect(screen.queryByRole('button', { name: /position/ })).toBeNull();
+  expect(requests).toHaveLength(sent);
+});
+
+test('issue 13 AC2: Higher and Lower move to the next box up and down the neck', async () => {
+  await openBoxes();
+
+  fireEvent.click(step('Higher position'));
+
+  expect(positionText()).toBe('Position 2 (D shape), frets 7-10');
+  expect(neck()).toMatch(/Position 2 \(D shape\), frets 7-10$/);
+  expect(fullDots()).toBe(12);
+
+  fireEvent.click(step('Lower position'));
+  fireEvent.click(step('Lower position'));
+
+  expect(positionText()).toBe('Position 5 (G shape), frets 2-5');
+});
+
+test('issue 13 AC7: the buttons stop at the lowest and highest box, keeping focus', async () => {
+  await openBoxes();
+  const unavailable = () =>
+    (['Lower position', 'Higher position'] as const).filter(
+      (name) => step(name).getAttribute('aria-disabled') === 'true',
+    );
+  expect(unavailable()).toEqual([]);
+
+  for (const [name, texts] of [
+    ['Lower position', ['Position 5 (G shape), frets 2-5', 'Position 4 (A shape), frets 0-3']],
+    [
+      'Higher position',
+      [
+        ...[
+          'Position 5 (G shape), frets 2-5',
+          'Position 1 (E shape), frets 5-8',
+          'Position 2 (D shape), frets 7-10',
+        ],
+        ...[
+          'Position 3 (C shape), frets 9-13',
+          'Position 4 (A shape), frets 12-15',
+          'Position 5 (G shape), frets 14-17',
+        ],
+        ...['Position 1 (E shape), frets 17-20', 'Position 2 (D shape), frets 19-22'],
+      ],
+    ],
+  ] as const) {
+    const button = step(name);
+    button.focus();
+    for (const text of texts) {
+      fireEvent.click(button);
+      expect(positionText()).toBe(text);
+    }
+    expect(unavailable()).toEqual([name]);
+
+    fireEvent.click(button);
+
+    expect(positionText()).toBe(texts[texts.length - 1]);
+    expect(document.activeElement).toBe(button);
+  }
+});
+
+test('issue 13 AC4: switching keeps the scale and the label choice', async () => {
+  await openSong('A', 'minor');
+  choose('A Blues');
+  fireEvent.click(option('Degrees'));
+
+  for (const name of ['One position', 'Full neck']) {
+    fireEvent.click(option(name));
+
+    expect(chosen()).toBe('A Blues');
+    expect(checked()).toEqual(['Degrees']);
+    expect(neck()).toContain('A Blues degrees: 1, b3, 4, b5, 5, b7; root A');
+  }
+});
+
+test('issue 13 AC9: another scale starts again at its position 1, still in box mode', async () => {
+  await openBoxes();
+  fireEvent.click(step('Higher position'));
+  expect(positionText()).toBe('Position 2 (D shape), frets 7-10');
+
+  // Natural minor has the same anchors, so a kept choice would show position 2.
+  choose('A Natural minor (Aeolian)');
+
+  expect(option('One position').checked).toBe(true);
+  expect(positionText()).toBe('Position 1 (E shape), frets 4-8');
+
+  fireEvent.click(step('Higher position'));
+  choose('A Minor pentatonic');
+
+  expect(positionText()).toBe('Position 1 (E shape), frets 5-8');
+});
+
+test('issue 13 AC9: another track starts at position 1, still in box mode', async () => {
+  answer = () =>
+    folderOf('', [
+      audio('song.mp3'),
+      sidecar('song.json', meta('A', 'minor', 96)),
+      audio('other.mp3'),
+      sidecar('other.json', meta('A', 'minor', 96)),
+    ]);
+  show('/practice?track=song.mp3');
+  await settled();
+  fireEvent.click(option('One position'));
+  fireEvent.click(step('Higher position'));
+  expect(positionText()).toMatch(/^Position 2 \(D shape\),/);
+
+  act(() => {
+    history.pushState(null, '', '/practice?track=other.mp3');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+
+  expect(option('One position').checked).toBe(true);
+  expect(positionText()).toMatch(/^Position 1 \(E shape\),/);
+});
+
+test('issue 13 AC10: the same box returns after a look at the full neck', async () => {
+  await openBoxes();
+  fireEvent.click(step('Higher position'));
+
+  fireEvent.click(option('Full neck'));
+  fireEvent.click(option('One position'));
+
+  expect(positionText()).toBe('Position 2 (D shape), frets 7-10');
+});
+
+test.each<[string, TrackListing | null, RegExp]>([
+  ['none is selected', null, /No track is selected/],
+  ['it is not found', folderOf('', []), /could not be found/],
+  ['its sidecar is missing', folderOf('', [audio('song.mp3')]), /cannot be opened/],
+  [
+    'its sidecar is broken',
+    folderOf('', [audio('song.mp3'), sidecar('song.json', {})]),
+    /cannot be opened/,
+  ],
+])('issue 13 AC13: there are no view or position controls when %s', async (_, listing, text) => {
+  if (listing) answer = () => listing;
+  show(listing ? '/practice?track=song.mp3' : '/practice');
+  await settled();
+
+  expect(screen.queryByText(text)).not.toBeNull();
+  expect(view()).toBeNull();
+  expect(screen.queryByRole('button', { name: /position/ })).toBeNull();
+  expect(screen.queryByText(/Position \d/)).toBeNull();
+});
+
+test('issue 13 AC13: no view toggle while loading or after a failure', async () => {
+  show('/practice?track=song.mp3');
+  expect(view()).toBeNull();
+
+  await act(async () => latest().fail());
+  expect(screen.queryByRole('alert')).not.toBeNull();
+  expect(view()).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await act(async () =>
+    latest().reply(folderOf('', [audio('song.mp3'), sidecar('song.json', meta('E', 'minor', 70))])),
+  );
+  expect(view()).not.toBeNull();
+});
+
+test('issue 13 AC18: with no whole box both buttons are unavailable and do nothing', () => {
+  const root = parseNote('A');
+  const scale = findScale('minor-pentatonic');
+  if (!root.ok || !scale.ok) throw new Error('no selection');
+  const set = positionBoxes({ root: root.value, scale: scale.value }, 2)!;
+  expect(set.boxes).toEqual([]);
+  const onSelect = vi.fn();
+  render(<PositionControls box={set.initial} onSelect={onSelect} />);
+
+  expect(positionText()).toBe('Position 1 (E shape)');
+  for (const name of ['Lower position', 'Higher position'] as const) {
+    expect(step(name).getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(step(name));
+  }
+  expect(onSelect).not.toHaveBeenCalled();
+});
+
+/**
+ * Clicks the middle of a fret column, 0 being the open area. jsdom has no layout, so the neck is
+ * given 1000 px; the column is found from the drawn wires.
+ */
+function clickFret(fret: number) {
+  const drawn = fretboard()!;
+  vi.spyOn(drawn, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1000, 200));
+  // Nor any scrolling, which the new box asks for.
+  Object.assign(drawn.parentElement!, { scrollBy: () => {} });
+  const nut = parseFloat(drawn.querySelector('.fretboard-nut')!.getAttribute('x')!);
+  const edges = [
+    nut,
+    ...Array.from(drawn.querySelectorAll('.fretboard-wire'), (wire) =>
+      parseFloat(wire.getAttribute('x1')!),
+    ),
+  ];
+  const at = fret === 0 ? nut / 2 : (edges[fret - 1] + edges[fret]) / 2;
+  fireEvent.click(drawn, { clientX: at * 10 });
+}
+
+test('issue 13 AC20: a click on the neck shows the box of that fret', async () => {
+  await openBoxes();
+  const status = screen.getByRole('status');
+
+  clickFret(14);
+
+  expect(status.textContent).toBe('Position 4 (A shape), frets 12-15');
+  expect(neck()).toMatch(/Position 4 \(A shape\), frets 12-15$/);
+  expect(fullDots()).toBe(12);
+
+  choose('A Natural minor (Aeolian)');
+  choose('A Minor pentatonic');
+  clickFret(1);
+
+  expect(status.textContent).toBe('Position 4 (A shape), frets 0-3');
+});
+
+test('issue 13 AC21: a click within the box, or on the full neck, changes nothing', async () => {
+  await openBoxes();
+
+  for (const fret of [5, 6, 7, 8]) {
+    clickFret(fret);
+    expect(positionText()).toBe('Position 1 (E shape), frets 5-8');
+  }
+
+  fireEvent.click(option('Full neck'));
+  clickFret(14);
+  expect(positionText()).toBe('');
+  expect(fadedDots()).toHaveLength(0);
+  fireEvent.click(option('One position'));
+
+  expect(positionText()).toBe('Position 1 (E shape), frets 5-8');
+  // The same click does change the box once the view is one position.
+  clickFret(14);
+  expect(positionText()).toBe('Position 4 (A shape), frets 12-15');
+});
+
+test('issue 13 AC23: the status and the neck name give the shape of the position shown', async () => {
+  await openBoxes();
+
+  for (const text of [
+    'Position 1 (E shape), frets 5-8',
+    'Position 2 (D shape), frets 7-10',
+    'Position 3 (C shape), frets 9-13',
+    'Position 4 (A shape), frets 12-15',
+    'Position 5 (G shape), frets 14-17',
+  ]) {
+    expect(positionText()).toBe(text);
+    expect(neck().endsWith(`root A. ${text}`)).toBe(true);
+    fireEvent.click(step('Higher position'));
+  }
 });

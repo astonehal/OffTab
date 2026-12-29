@@ -46,8 +46,11 @@ result.
   node state or captured samples, not on a button label alone.
 - Headless runs prove signal and audio-clock timing, not how it sounds. Measure a UI time limit to
   the updated DOM and layout, not to the next painted frame, which parallel load can delay by
-  hundreds of ms, and say so under Gaps. Latency, click-free loops, pitch
+  hundreds of ms, and say so under Gaps. Tag a test `@alone` (see `playwright.config.ts`) if
+  other tests' load can break its limit. Latency, click-free loops, pitch
   shifting quality and recording sync on real hardware are `human` checks.
+- Before comparing screenshots, take each one until two in a row agree: Chromium now and then
+  draws an edge pixel differently.
 - Fixtures are generated tones and clicks with known pitch and tempo.
 - Playwright turns Chromium's back/forward cache off, so a pass on Back from another site proves
   nothing about real Chrome, which can restore the page as it was left. Check it without

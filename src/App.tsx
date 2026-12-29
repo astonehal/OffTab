@@ -7,6 +7,7 @@ import { NotFoundView } from './components/NotFoundView';
 import { PracticeView } from './components/PracticeView';
 import { ReviewView } from './components/ReviewView';
 import { useHeadingFocus } from './components/useHeadingFocus';
+import type { ViewMode } from './lib/boxes';
 import type { LabelMode } from './lib/fretboardNotes';
 import { matchRoute, type Route } from './lib/routes';
 import { libraryUrl, practiceUrl } from './lib/trackPath';
@@ -44,6 +45,8 @@ export function App() {
   const [last, setLast] = useState<LastShown>({ folder: '', track: null });
   // Held here so that it outlives the Practice view. A reload starts again at note names.
   const [labelMode, setLabelMode] = useState<LabelMode>('names');
+  // The same for the view: a reload starts again on the full neck.
+  const [viewMode, setViewMode] = useState<ViewMode>('full');
   const next = remember(last, route, search);
   // Set during render, so that no frame shows the links from before.
   if (next !== last) setLast(next);
@@ -61,7 +64,12 @@ export function App() {
   return (
     <AppLayout route={route} links={links}>
       {route === 'practice' ? (
-        <PracticeView labelMode={labelMode} onLabelModeChange={setLabelMode} />
+        <PracticeView
+          labelMode={labelMode}
+          onLabelModeChange={setLabelMode}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+        />
       ) : (
         <OtherView route={route} />
       )}

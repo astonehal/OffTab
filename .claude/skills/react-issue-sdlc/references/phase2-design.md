@@ -57,6 +57,7 @@ tasks:
   browser, with the exact route and clicks named.
 - UI work gets a look early: the first task that renders something is followed by screenshots
   or a short user look before more is built on it.
+- A change a user can see gets a README task, or the design says why `README.md` stays true.
 - Every AC maps to at least one task. Tasks that run in parallel must not share files,
   including `package.json`, the router and barrel files.
 - Keep logic out of components: theory, parsing, timing and scoring are pure functions in

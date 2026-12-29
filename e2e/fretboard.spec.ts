@@ -372,7 +372,18 @@ test('issue 9 AC4: clicking and hovering change nothing, and there are no contro
       width: box.width + 12,
       height: box.height + 12,
     };
-    const picture = () => page.screenshot({ clip, animations: 'disabled' });
+    // Taken until two in a row agree: Chromium now and then draws one pixel on a root dot's rounded
+    // corner differently, once. A change the app makes stays in every picture.
+    const shot = () => page.screenshot({ clip, animations: 'disabled' });
+    const picture = async () => {
+      let latest = await shot();
+      await expect(async () => {
+        const previous = latest;
+        latest = await shot();
+        expect(await changedPixels(page, previous, latest)).toBe(0);
+      }).toPass({ intervals: [0], timeout: 5000 });
+      return latest;
+    };
     await page.mouse.move(0, 0);
     const before = await picture();
     const styles = await paintedStyles(page);

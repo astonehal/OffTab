@@ -603,27 +603,34 @@ test('issue 4 AC21: nothing outside the track folder is listed or returned', asy
   }
 });
 
-test('issue 4: a folder of 200 tracks with sidecars lists within 2 seconds', async ({
-  page,
-}, testInfo) => {
-  const folder = trackFolder(testInfo);
-  for (let n = 1; n <= 200; n += 1) {
-    folder.write(`Big/Track ${n}.mp3`);
-    folder.write(`Big/Track ${n}.json`, sidecar('A', 'major', 20 + n));
-  }
-  await page.goto(libraryUrl(folder.name));
-  await expect(link(page, 'Big')).toBeVisible();
+// Tagged @alone (playwright.config.ts), so that no other browser test loads the machine meanwhile.
+// That project runs once for both builds, so there is a test for each, at that project's address.
+for (const build of ['chromium-dev', 'chromium-built']) {
+  test(
+    `issue 4: a folder of 200 tracks with sidecars lists within 2 seconds (${build})`,
+    { tag: '@alone' },
+    async ({ page }, testInfo) => {
+      const { baseURL } = testInfo.config.projects.find(({ name }) => name === build)!.use;
+      const folder = trackFolder(testInfo);
+      for (let n = 1; n <= 200; n += 1) {
+        folder.write(`Big/Track ${n}.mp3`);
+        folder.write(`Big/Track ${n}.json`, sidecar('A', 'major', 20 + n));
+      }
+      await page.goto(new URL(libraryUrl(folder.name), baseURL).href);
+      await expect(link(page, 'Big')).toBeVisible();
 
-  const started = Date.now();
-  await link(page, 'Big').click();
-  await expect(trackRows(page)).toHaveCount(200);
-  const elapsed = Date.now() - started;
+      const started = Date.now();
+      await link(page, 'Big').click();
+      await expect(trackRows(page)).toHaveCount(200);
+      const elapsed = Date.now() - started;
 
-  await expect(trackRows(page).last()).toContainText('220 BPM');
-  testInfo.annotations.push({ type: 'listing time', description: `${elapsed} ms` });
-  console.log(`200 tracks listed in ${elapsed} ms (${testInfo.project.name})`);
-  expect(elapsed).toBeLessThan(2000);
-});
+      await expect(trackRows(page).last()).toContainText('220 BPM');
+      testInfo.annotations.push({ type: 'listing time', description: `${elapsed} ms` });
+      console.log(`200 tracks listed in ${elapsed} ms (${build})`);
+      expect(elapsed).toBeLessThan(2000);
+    },
+  );
+}
 
 test('issue 4 AC2 AC4 AC5 AC13: long names and messages do not widen the page', async ({
   page,
