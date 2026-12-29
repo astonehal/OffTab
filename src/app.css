@@ -130,6 +130,7 @@ nav a[aria-current='page'] {
 
 a:focus-visible,
 button:focus-visible,
+select:focus-visible,
 .fretboard-scroll:focus-visible {
   outline: 3px solid var(--accent-strong);
   outline-offset: 2px;
@@ -397,6 +398,28 @@ a.row:hover {
 
 .panel .track-problem p {
   font-size: 0.9rem;
+}
+
+/* The label moves above the control when they do not fit side by side. */
+.scale-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem 0.75rem;
+  max-width: 100%;
+  margin-top: 1.25rem;
+  color: var(--text-muted);
+}
+
+.scale-picker select {
+  max-width: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
 }
 
 /* Below the neck's minimum width it scrolls inside this box, not the page. */

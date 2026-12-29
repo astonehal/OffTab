@@ -1,12 +1,13 @@
+import { useState } from 'react';
 import type { Track } from '../data/trackLibrary';
 import { errorLines, formatKey, formatTempo } from '../lib/library';
-import { scalesForKey } from '../lib/theory/key';
-import { formatNote } from '../lib/theory/note';
+import { scalesForKey, type KeyScales } from '../lib/theory/key';
 import { libraryUrl, splitTrackPath } from '../lib/trackPath';
 import { Fretboard } from './Fretboard';
 import { PracticeIcon } from './icons';
 import { Link } from './Link';
 import { useLocation } from './navigation';
+import { ScalePicker } from './ScalePicker';
 import { useTrackListing } from './useTrackListing';
 import { ViewPanel } from './ViewPanel';
 
@@ -104,11 +105,7 @@ function TrackDetails({ track }: { track: Track }) {
     );
   }
 
-  // Until there is a picker, the key's default scale: the first one offered for it.
   const offered = scalesForKey(sidecar.metadata.key);
-  const selection = offered.ok
-    ? { root: offered.value.root, scale: offered.value.scales[0].scale }
-    : undefined;
 
   return (
     <>
@@ -123,13 +120,26 @@ function TrackDetails({ track }: { track: Track }) {
           <dd>{formatTempo(sidecar.metadata.tempo)}</dd>
         </div>
       </dl>
-      {selection && (
-        <p className="message">
-          Scale: {formatNote(selection.root)} {selection.scale.name}
-        </p>
+      {offered.ok ? (
+        // Keyed by the track, so that another track never starts with this one's choice.
+        <ScaleFretboard key={track.path} keyScales={offered.value} />
+      ) : (
+        <Fretboard />
       )}
-      <Fretboard selection={selection} />
       <p className="message">Playback comes later.</p>
+    </>
+  );
+}
+
+/** The picker and the neck it controls. The choice starts at the key's default, the first offered. */
+function ScaleFretboard({ keyScales: { root, scales } }: { keyScales: KeyScales }) {
+  const [scaleId, setScaleId] = useState(scales[0].scale.id);
+  const scale = scales.find((entry) => entry.scale.id === scaleId)?.scale;
+
+  return (
+    <>
+      <ScalePicker root={root} scales={scales} value={scaleId} onChange={setScaleId} />
+      <Fretboard selection={scale && { root, scale }} />
     </>
   );
 }

@@ -236,19 +236,218 @@ test.each([
   expect(screen.queryByRole('img', { name })).not.toBeNull();
 });
 
-test.each([
-  ['C', 'major', 'Scale: C Major'],
-  ['A', 'minor', 'Scale: A Natural minor (Aeolian)'],
-])('issue 10 AC15: a %s %s track says "%s" above the neck', async (tonic, mode, text) => {
+const picker = () => screen.queryByRole<HTMLSelectElement>('combobox', { name: 'Scale' });
+const chosen = () => picker()?.selectedOptions[0]?.textContent;
+const offered = () => Array.from(picker()!.options, (option) => option.textContent);
+
+function choose(name: string) {
+  const option = Array.from(picker()!.options).find((candidate) => candidate.textContent === name);
+  expect(option, `an option named ${name}`).toBeDefined();
+  fireEvent.change(picker()!, { target: { value: option!.value } });
+}
+
+const neckName = (scale: string) =>
+  `Guitar fretboard, 6 strings, 22 frets, right-handed, showing ${scale}`;
+
+const C_MAJOR_GROUPS = [
+  ['Diatonic', ['C Major', 'C Major pentatonic']],
+  ['Idiomatic', ['C Minor pentatonic', 'C Blues', 'C Lydian', 'C Mixolydian']],
+];
+const A_MINOR_GROUPS = [
+  ['Diatonic', ['A Natural minor (Aeolian)', 'A Minor pentatonic']],
+  ['Idiomatic', ['A Harmonic minor', 'A Melodic minor', 'A Blues', 'A Dorian', 'A Phrygian']],
+];
+
+async function openSong(tonic: string, mode: string) {
   answer = () => folderOf('', [audio('song.mp3'), sidecar('song.json', meta(tonic, mode, 96))]);
+  const view = show('/practice?track=song.mp3');
+  await settled();
+  return view;
+}
+
+test.each([
+  ['C', 'major', C_MAJOR_GROUPS],
+  ['A', 'minor', A_MINOR_GROUPS],
+])(
+  'issue 11 AC1: a %s %s track offers exactly the scales for its key, in order',
+  async (tonic, mode, groups) => {
+    await openSong(tonic, mode);
+
+    expect(offered()).toEqual(groups.flatMap(([, names]) => names));
+  },
+);
+
+test.each([
+  ['C', 'major', C_MAJOR_GROUPS],
+  ['A', 'minor', A_MINOR_GROUPS],
+])(
+  'issue 11 AC8: the options of a %s %s track are grouped Diatonic then Idiomatic',
+  async (tonic, mode, groups) => {
+    await openSong(tonic, mode);
+
+    const found = Array.from(picker()!.children, (group) => [
+      group.getAttribute('label'),
+      Array.from(group.children, (option) => option.textContent),
+    ]);
+    expect(found).toEqual(groups);
+  },
+);
+
+test.each([
+  ['C', 'major', 'C Major', 'C, D, E, F, G, A, B; root C'],
+  ['A', 'minor', 'A Natural minor (Aeolian)', 'A, B, C, D, E, F, G; root A'],
+])(
+  'issue 11 AC3: a %s %s track starts with %s selected and highlighted',
+  async (tonic, mode, scale, notes) => {
+    await openSong(tonic, mode);
+
+    expect(chosen()).toBe(scale);
+    expect(screen.queryByRole('img', { name: neckName(`${scale}: ${notes}`) })).not.toBeNull();
+  },
+);
+
+test('issue 11 AC2: choosing a scale redraws the fretboard without another request', async () => {
+  await openSong('C', 'major');
+  const sent = requests.length;
+
+  choose('C Blues');
+
+  expect(chosen()).toBe('C Blues');
+  const name = neckName('C Blues: C, Eb, F, Gb, G, Bb; root C');
+  expect(screen.queryByRole('img', { name })).not.toBeNull();
+  expect(screen.getAllByRole('img', { name: /fretboard/ })).toHaveLength(1);
+  expect(requests).toHaveLength(sent);
+  expect(loading()).toBeNull();
+});
+
+test('issue 11 AC9: the picker keeps focus while the fretboard follows each change', async () => {
+  await openSong('A', 'minor');
+  const select = picker()!;
+  select.focus();
+
+  for (const [scale, notes] of [
+    ['A Minor pentatonic', 'A, C, D, E, G; root A'],
+    ['A Dorian', 'A, B, C, D, E, F#, G; root A'],
+  ]) {
+    choose(scale);
+
+    expect(screen.queryByRole('img', { name: neckName(`${scale}: ${notes}`) })).not.toBeNull();
+    expect(document.activeElement).toBe(select);
+  }
+});
+
+test('issue 11 AC10: the picker is named Scale by a label, above the fretboard', async () => {
+  await openSong('C', 'major');
+
+  const label = screen.queryByText('Scale', { selector: 'label' });
+  expect(label).not.toBeNull();
+  expect(screen.getByLabelText('Scale', { selector: 'select' })).toBe(picker());
+  expect((label as HTMLLabelElement).control).toBe(picker());
+  expect(
+    picker()!.compareDocumentPosition(fretboard()!) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.queryByText(/^Scale:/)).toBeNull();
+});
+
+test('issue 11 AC4: with no track selected there is no scale picker', () => {
+  show('/practice');
+
+  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(screen.queryByText(/No track is selected/)).not.toBeNull();
+  expect(libraryLink()).not.toBeNull();
+});
+
+test('issue 11 AC5: there is no scale picker while the track loads, and one once it has', async () => {
+  show('/practice?track=song.mp3');
+
+  expect(loading()).not.toBeNull();
+  expect(screen.queryByRole('combobox')).toBeNull();
+
+  await act(async () =>
+    latest().reply(folderOf('', [audio('song.mp3'), sidecar('song.json', meta('A', 'major', 96))])),
+  );
+  expect(chosen()).toBe('A Major');
+});
+
+test.each<[string, TrackListing, RegExp]>([
+  ['not found', folderOf('', []), /could not be found/],
+  ['missing its sidecar', folderOf('', [audio('song.mp3')]), /cannot be opened/],
+  [
+    'broken in its sidecar',
+    folderOf('', [audio('song.mp3'), sidecar('song.json', {})]),
+    /cannot be opened/,
+  ],
+])('issue 11 AC5: there is no scale picker when the track is %s', async (_, listing, message) => {
+  answer = () => listing;
   show('/practice?track=song.mp3');
   await settled();
 
-  // The default matcher reads the element's whole text.
-  const line = screen.getByText(text);
-  expect(
-    line.compareDocumentPosition(fretboard()!) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy();
+  expect(screen.queryByText(message)).not.toBeNull();
+  expect(screen.queryByRole('combobox')).toBeNull();
+});
+
+test('issue 11 AC5: a failed load has no picker, and Try again brings the default', async () => {
+  show('/practice?track=song.mp3');
+  await act(async () => latest().fail());
+
+  expect(screen.queryByRole('alert')).not.toBeNull();
+  expect(screen.queryByRole('combobox')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await act(async () =>
+    latest().reply(folderOf('', [audio('song.mp3'), sidecar('song.json', meta('E', 'minor', 70))])),
+  );
+  expect(chosen()).toBe('E Natural minor (Aeolian)');
+});
+
+test('issue 11 AC6: another track in the same folder and key starts at the default', async () => {
+  answer = () =>
+    folderOf('', [
+      audio('song.mp3'),
+      sidecar('song.json', meta('A', 'major', 96)),
+      audio('other.mp3'),
+      sidecar('other.json', meta('A', 'major', 96)),
+    ]);
+  show('/practice?track=song.mp3');
+  await settled();
+  choose('A Blues');
+  expect(chosen()).toBe('A Blues');
+  const sent = requests.length;
+
+  // As a jump in the browser's Back menu does: the address changes under a mounted view.
+  act(() => {
+    history.pushState(null, '', '/practice?track=other.mp3');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+
+  // The same folder, so nothing is loaded again and the track's details stay on screen.
+  expect(requests).toHaveLength(sent);
+  expect(screen.queryByRole('heading', { level: 3, name: 'other' })).not.toBeNull();
+  expect(chosen()).toBe('A Major');
+  const name = neckName('A Major: A, B, C#, D, E, F#, G#; root A');
+  expect(screen.queryByRole('img', { name })).not.toBeNull();
+});
+
+test('issue 11 AC7: opening the track again reads the sidecar and selects its default', async () => {
+  const first = await openSong('C', 'major');
+  choose('C Lydian');
+  expect(chosen()).toBe('C Lydian');
+
+  first.unmount();
+  await openSong('C', 'major');
+  expect(chosen()).toBe('C Major');
+});
+
+test('issue 11 AC7: an edited key gives the new list and default on the next visit', async () => {
+  const first = await openSong('C', 'major');
+  choose('C Blues');
+  expect(chosen()).toBe('C Blues');
+
+  first.unmount();
+  await openSong('A', 'minor');
+
+  expect(offered()).toEqual(A_MINOR_GROUPS.flatMap(([, names]) => names));
+  expect(chosen()).toBe('A Natural minor (Aeolian)');
 });
 
 test('issue 4 AC18: unmounting aborts the request', () => {
