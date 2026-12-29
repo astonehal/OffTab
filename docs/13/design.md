@@ -273,4 +273,42 @@ tasks:
       to about 360 px and change box. If Narrator or NVDA is available, listen to a box change.
 ```
 
+## Amendment 2026-12-29
+
+Two changes the user chose when asked: "Keep the numbers and add the shape letter (1) and run the 200 test on it's own."
+
+- **AC23:** `boxText` (`src/lib/boxes.ts`) gives "Position 1 (E shape), frets 5-8"; "Position 1 (E shape), fret 0"; "Position 1 (E shape)". The letter follows from the position: 1 E, 2 D, 3 C, 4 A, 5 G. The status text's `min-width` is widened if the longest text would move the buttons.
+- **Timing test:** "issue 4: a folder of 200 tracks ... within 2 seconds" runs when no other browser test is running, on each build it runs on now. The 2 second limit is unchanged.
+
+| ID | Task | Type | Depends on | Files | ACs |
+|----|------|------|------------|-------|-----|
+| T7 | Shape letter in the box text | claude-code | T5 | `src/lib/boxes.ts`, its tests, `src/components/*.test.tsx`, `src/app.css`, `e2e/boxes.spec.ts` | 2, 16, 20, 23 |
+| T8 | Run the 200-track timing test on its own | claude-code | T7 | `playwright.config.ts`, `e2e/library.spec.ts` | none (issue 4 limit) |
+
+```yaml
+tasks:
+  - id: T7
+    type: claude-code
+    depends_on: [T5]
+    files:
+      - src/lib/boxes.ts
+      - src/lib/boxes.test.ts
+      - src/components/Fretboard.test.tsx
+      - src/components/PracticeView.test.tsx
+      - src/app.css
+      - e2e/boxes.spec.ts
+    summary: >
+      Add the CAGED shape letter to boxText and update the expected texts (AC23).
+  - id: T8
+    type: claude-code
+    depends_on: [T7]
+    files:
+      - playwright.config.ts
+      - e2e/library.spec.ts
+    summary: >
+      Run the 200-track timing test with no other browser test running, limit unchanged.
+```
+
+T6 (final try-out) now follows T8.
+
 ## Status: APPROVED

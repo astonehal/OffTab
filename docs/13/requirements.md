@@ -77,12 +77,17 @@ In these criteria "box mode" is the single-position display, and "box", "anchor"
 ## Out of scope
 
 - Other position systems (three notes per string, one box per scale degree) or choosing between systems.
-- Naming boxes by their CAGED letter shape (C, A, G, E, D).
 - Fingering numbers, playing order or highlighting chord shapes inside a box.
 - Zooming or cropping the neck to the box.
 - Clicking the neck in full-neck mode to enter box mode, or custom keyboard shortcuts (milestone 6).
 - Other tunings or capo.
 - Saving the view or position in storage, the URL or the sidecar.
+
+## Amendment 2026-12-29
+
+After seeing that the C shape is position 3, the user was offered three numberings and chose: "Keep the numbers and add the shape letter (1)". This replaces the position text given in AC2, AC16 and AC20, which now includes the shape.
+
+23. (added, user) Given box mode, when a box is shown, then its text, the announcement and the fretboard's name give the CAGED shape letter after the position number, as in "Position 1 (E shape), frets 5-8". Position 1 is the E shape, 2 the D shape, 3 the C shape, 4 the A shape and 5 the G shape, for every scale and root.
 
 ## Open questions
 
