@@ -31,4 +31,4 @@ At `61842dc`, clean tree:
 - `RESULT step=build exit=0`
 - `RESULT step=test:e2e exit=0` (294 passed, 32 skipped)
 
-## Status: DRAFT
+## Status: APPROVED
