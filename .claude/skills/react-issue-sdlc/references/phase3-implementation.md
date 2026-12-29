@@ -69,7 +69,9 @@ Only the user can relax this cadence; record it if they do.
 - A new condition on a gate or state: apply it to every place with the same shape, and list them.
 - Any failing test, type error, lint error or build failure is fixed on this branch wherever it
   comes from, in its own commit. "Pre-existing" is not a disposition.
-- A test that fails once and then passes is a defect until explained.
+- A test that fails once and then passes is a defect until explained. If the fix loosens a check
+  (tolerance, time limit, retries), show it still fails on the faintest wrong result the app could
+  plausibly produce, using the app's own colours or values, and name at the gate what it now misses.
 - Temporary logging is tagged `DIAG-<n>` and removed before the gate.
 
 ## Spikes
