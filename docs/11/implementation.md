@@ -10,7 +10,7 @@
 
 ## Blockers encountered
 
-- After T1, issue 9 AC4 ("clicking and hovering change nothing") failed intermittently (7 of 20). With the native select on the page, screenshots of the untouched neck differ along line edges by up to 18 of 255; why Chromium does this is not known. The pixel tolerance went from 2 to 24 there and in the label-inside-dot check of `highlight.spec.ts`. Those two checks now miss changes of 24 or less. AC4 then passed 120 of 120, and an added hover effect still failed it.
+- After T1, issue 9 AC4 ("clicking and hovering change nothing") failed intermittently (7 of 20). With the native select on the page, screenshots of the untouched neck differ along line edges by up to 18 of 255; why Chromium does this is not known. The pixel tolerance went from 2 to 24 there and in the label-inside-dot check of `highlight.spec.ts`. Those two checks now miss changes of 24 or less; since review round 1, issue 9 AC4 also compares computed styles. AC4 then passed 120 of 120, and an added hover effect still failed it.
 
 ## Open decisions and deferred findings
 

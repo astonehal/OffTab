@@ -12,7 +12,7 @@ All in `e2e/picker.spec.ts`, against the dev server and the built app. Test name
 | 4 | with no track selected there is no picker, only the message and link | `/practice` | pass |
 | 5 | no picker while loading or after a failure, and Try again brings it; a missing track or a bad sidecar shows its message and no picker | Practice, Try again (states forced by a blocked request and fixture files) | pass |
 | 6 | a track opened from the Library starts at its own default; Back and Forward never show the previous choice | Library link, Back, Forward (`history.go` stands in for the Back button's menu) | pass |
-| 7 | the default returns after a reload, another site, or leaving Practice; an edited sidecar key gives the new list and default | reload, Back, top bar, editing the sidecar | pass |
+| 7 | the default returns after a reload or leaving Practice; an edited sidecar key gives the new list and default | reload, top bar, editing the sidecar | pass |
 | 8 | a C major / A minor / Eb major track's options are Diatonic then Idiomatic | the dropdown (read from the DOM) | pass |
 | 9 | the picker is reached and used with the keyboard alone | Tab, arrows, Home, End, Space, Enter, Alt+Down (the test loads the Practice address directly) | pass |
 | 10 | assistive technology meets "Scale", its value, its groups and the neck | Chromium's accessibility tree, a stand-in for a screen reader | pass (speech not automated) |
@@ -29,6 +29,7 @@ No product defect was found.
 
 ## Gaps
 
+- Back from another site keeps the choice (amended AC7). Not asserted, because Playwright turns the back/forward cache off.
 - What a real screen reader speaks, including group names (AC10).
 - The look of the open list, which page screenshots do not include.
 - Escape in the open list (accepted at the try-out).

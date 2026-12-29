@@ -57,4 +57,8 @@ All are present on `main`.
 5. Should the default be Major for a major key and Natural minor for a minor key, as shown today, rather than a pentatonic scale (AC3)? Recommended: yes. The sidecar says nothing about style.
 6. With no usable track, should the picker be left out and the existing message shown, rather than shown disabled (AC4, AC5)? Recommended: yes. The issue allows either, and there are no valid scales to put in a disabled control.
 
+## Amendment (2026-12-29, review round 1)
+
+AC7 does not cover leaving the app for another site and pressing the browser's Back button. The browser restores the page as it was left, so the chosen scale stays, and a sidecar edited meanwhile shows after a reload. The user chose "Keep the choice" when asked. A reload, and leaving Practice inside the app, still give the default.
+
 ## Status: APPROVED
