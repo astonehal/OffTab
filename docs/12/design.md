@@ -11,7 +11,7 @@
 | `src/components/LabelToggle.tsx` (new) | Two native radio buttons in a `radiogroup` named "Labels". |
 | `src/components/PracticeView.tsx` | Passes the mode down to `ScaleFretboard`, which renders the picker and the toggle in one row above the neck. |
 | `src/App.tsx` | Holds the mode. |
-| `src/app.css` | Controls row, toggle style, amber focus ring for radios. |
+| `src/app.css` | Controls row, two-part pill style for the toggle, amber focus ring on the focused part. |
 
 **State and data flow**
 
@@ -30,16 +30,22 @@
 
 **Control (AC7, AC9, AC10)**
 
-A `div role="radiogroup" aria-labelledby` holds the visible text "Labels" and two `<label><input type="radio"></label>` options sharing a `useId()` name. The filled radio marks the current option by shape, not only colour.
+A `div role="radiogroup" aria-labelledby` holds the visible text "Labels" and two `<label><input type="radio"></label>` options sharing a `useId()` name. It is styled as a two-part pill like the top navigation (user, 2026-12-29):
 
-The control was prototyped by injecting this markup and CSS into the running app (dev server, Chromium, a C# minor track):
+- A rounded, bordered track holds the two parts. The radio inputs are visually hidden but stay in the page and focusable; never `display: none` or `visibility: hidden`, which would remove the keyboard and screen reader behaviour. The label is the click target.
+- The current part is filled amber with `--on-accent` text at weight 700, as `nav a[aria-current='page']` is, so it does not rely on colour alone. The other part is `--text-muted` on the track.
+- Each part reserves the width of its bold text, so switching does not change the size of either part (AC11).
+- The amber focus outline is drawn on the focused part (`input:focus-visible + span`).
+
+The native radio markup (before the pill styling) was prototyped by injecting it into the running app (dev server, Chromium, a C# minor track):
 
 - Tab goes from the picker to the checked radio, and the next Tab goes to the neck's scroll box.
 - All four arrow keys switch between the two options, wrapping, and focus stays on the group.
-- With the added CSS rule, the focused radio shows the 3 px `--accent-strong` outline.
+- With an added CSS rule, the focused radio showed the 3 px `--accent-strong` outline. The pill moves that outline to the visible part.
 - Chromium's accessibility tree reads radiogroup "Labels", then radios "Note names" and "Degrees" with their checked state.
 - The page had no sideways overflow at 1920, 1024, 800, 640, 480, 400 and 360 px.
-- The toggle is beside the picker at 800 px and wider. At 640 px and narrower it wraps to its own line below (see Choices).
+- The toggle was beside the picker at 800 px and wider and wrapped to its own line at 640 px and narrower.
+- The pill's own look, width and wrap widths were not prototyped: T2 looks at them and T3 tests them.
 - After a reload, script-created radios were not restored to the earlier choice.
 
 **AC4**
@@ -124,7 +130,7 @@ tasks:
       - src/app.css
     summary: >
       Add LabelMode and noteLabels, the Fretboard labelMode prop and degrees accessible name,
-      LabelToggle, the mode state in App and the controls row. Unit tests: labels for all 12
+      LabelToggle (two-part pill over hidden but focusable radios), the mode state in App and the controls row. Unit tests: labels for all 12
       scales and the AC2 examples (A minor pentatonic, C Blues b5, C Lydian #4, Eb Major);
       neck name in both modes; toggle present only with a usable track; choice kept across
       scale and track changes; in App.test, kept after leaving Practice and after a no-track
@@ -160,9 +166,9 @@ tasks:
       the window, scroll the neck sideways and switch again.
 ```
 
-## Choices for you
+## Choices made
 
-1. **Look of the toggle.** Recommended: ordinary radio buttons tinted amber. They give arrow keys and screen reader states with no extra code. The alternative is a two-part pill like the top navigation, which looks more designed but needs more CSS and its own focus and checked styling. You can judge this at T2.
-2. **Narrow windows.** "Beside the scale picker" holds at 800 px and wider. At 640 px and narrower the toggle goes on its own line under the picker. Recommended: accept this, because the longest scale name and the toggle do not fit on one line there. The alternative is to shrink or shorten the controls.
+1. **Look of the toggle:** a two-part pill like the top navigation (user, 2026-12-29: "Two part pill would be better look").
+2. **Narrow windows:** the toggle goes on its own line under the picker when both do not fit (user, 2026-12-29: accepted).
 
 ## Status: DRAFT
