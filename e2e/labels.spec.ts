@@ -274,6 +274,64 @@ for (const { tonic, mode, scales } of [
   });
 }
 
+/** Every scale the picker offers (Locrian is in no key's list), with its degrees from AC2. */
+const DEGREES: Record<string, string> = {
+  Major: '1 2 3 4 5 6 7',
+  'Natural minor (Aeolian)': '1 2 b3 4 5 b6 b7',
+  'Harmonic minor': '1 2 b3 4 5 b6 7',
+  'Melodic minor': '1 2 b3 4 5 6 7',
+  'Major pentatonic': '1 2 3 5 6',
+  'Minor pentatonic': '1 b3 4 5 b7',
+  Blues: '1 b3 4 b5 5 b7',
+  Dorian: '1 2 b3 4 5 6 b7',
+  Phrygian: '1 b2 b3 4 5 b6 b7',
+  Lydian: '1 2 3 #4 5 6 7',
+  Mixolydian: '1 2 3 4 5 6 b7',
+};
+
+/** Semitones above the root: the major scale's, moved by the degree's b or #. */
+const semitones = (degree: string) =>
+  [0, 2, 4, 5, 7, 9, 11][Number(degree.slice(-1)) - 1] +
+  (degree.startsWith('b') ? -1 : degree.startsWith('#') ? 1 : 0);
+
+// Roots whose note names need double sharps or flats, which degrees must never pick up.
+for (const { tonic, mode, pitch, count } of [
+  { tonic: 'D#', mode: 'minor', pitch: 3, count: 7 },
+  { tonic: 'Gb', mode: 'major', pitch: 6, count: 6 },
+] as const) {
+  test(`issue 12 AC2: every scale offered on the ${tonic} ${mode} track reads its own degrees`, async ({
+    page,
+  }, testInfo) => {
+    await openTrack(page, testInfo, tonic, mode);
+    await part(page, 'Degrees').click();
+    const offered = await picker(page).locator('option').allTextContents();
+    expect(offered).toHaveLength(count);
+
+    for (const option of offered) {
+      await test.step(option, async () => {
+        await picker(page).selectOption({ label: option });
+        const name = (await chosen(page).textContent())!;
+        const scale = Object.keys(DEGREES).find((key) => name === `${tonic} ${key}`)!;
+        const degrees = DEGREES[scale].split(' ');
+        const expected: string[] = [];
+        OPEN_PITCHES.forEach((open, index) => {
+          for (let fret = 0; fret <= 22; fret += 1) {
+            const above = (open + fret - pitch + 12) % 12;
+            const degree = degrees.find((candidate) => semitones(candidate) === above);
+            if (degree) {
+              expected.push(`${index + 1} ${fret} ${degree}${degree === '1' ? ' root' : ''}`);
+            }
+          }
+        });
+        await expect(neck(page)).toHaveAccessibleName(
+          `${PLAIN_NAME}, showing ${name} degrees: ${degrees.join(', ')}; root ${tonic}`,
+        );
+        expect(await readDots(page)).toEqual(expected.sort());
+      });
+    }
+  });
+}
+
 test('issue 12 AC3: the chosen labels stay across other scales and tracks of other keys', async ({
   page,
 }, testInfo) => {
@@ -321,13 +379,18 @@ test('issue 12 AC5: a first visit and a reload show note names', async ({ page }
 
 test('issue 12 AC6: degrees stay on after leaving Practice and after states with no usable track', async ({
   page,
+  expectedErrors,
 }, testInfo) => {
-  const folder = writeTracks(testInfo, [['good', 'C', 'major']]);
-  folder.write('broken.mp3');
-  folder.write('broken.json', '{ not json');
-  folder.write('bare.mp3');
+  const folder = writeTracks(testInfo, [
+    ['good', 'C', 'major'],
+    ['other', 'A', 'minor'],
+  ]);
   await page.goto(libraryUrl(folder.name));
   await mark(page);
+  // First a visit with no track yet, which history can return to.
+  await nav(page, 'Practice').click();
+  await expect(page.getByText(/^No track is selected/)).toBeVisible();
+  await nav(page, 'Library').click();
   await trackLink(page, 'good').click();
   await part(page, 'Degrees').click();
   await expectShown(page, 'C Major', 'degrees');
@@ -341,27 +404,69 @@ test('issue 12 AC6: degrees stay on after leaving Practice and after states with
     });
   }
 
-  // The Library gives no link to a track that cannot be opened, so these are reached by address,
-  // as the app's own links do it, without loading the page again.
-  const goTo = (address: string) =>
-    page.evaluate((url) => {
-      history.pushState(null, '', url);
-      dispatchEvent(new PopStateEvent('popstate'));
-    }, address);
-  for (const [state, address, message] of [
-    ['a broken sidecar', practiceUrl(`${folder.name}/broken.mp3`), /cannot be opened/],
-    ['a missing sidecar', practiceUrl(`${folder.name}/bare.mp3`), /cannot be opened/],
-    ['a track not found', practiceUrl(`${folder.name}/absent.mp3`), /could not be found/],
-    ['no track selected', '/practice', /^No track is selected/],
+  await test.step('through no track selected, by Back and Forward', async () => {
+    // Back over the two visits above, two entries each, then over the track and the Library.
+    for (let entry = 0; entry < 6; entry += 1) await page.goBack();
+    await expect(page).toHaveURL(/\/practice$/);
+    await expect(page.getByText(/^No track is selected/)).toBeVisible();
+    await expect(toggle(page)).toHaveCount(0);
+    await nav(page, 'Library').click();
+    await trackLink(page, 'good').click();
+    await expectShown(page, 'C Major', 'degrees');
+  });
+
+  /** Practice reads the folder on every visit, so a change on disk is met on the way back. */
+  const revisit = async () => {
+    await nav(page, 'Library').click();
+    await nav(page, 'Practice').click();
+  };
+  for (const [state, spoil, message] of [
+    ['a broken sidecar', () => folder.write('good.json', '{ not json'), /cannot be opened/],
+    ['a missing sidecar', () => folder.remove('good.json'), /cannot be opened/],
+    ['a track not found', () => folder.remove('good.mp3'), /could not be found/],
   ] as const) {
     await test.step(`through ${state}`, async () => {
-      await goTo(address);
+      await nav(page, 'Library').click();
+      spoil();
+      await nav(page, 'Practice').click();
       await expect(page.getByText(message)).toBeVisible();
       await expect(toggle(page)).toHaveCount(0);
-      await page.goBack();
+      folder.write('good.mp3');
+      folder.write('good.json', sidecar('C', 'major', 96));
+      await revisit();
       await expectShown(page, 'C Major', 'degrees');
     });
   }
+
+  await test.step('through loading and a failed load', async () => {
+    expectedErrors.push(/net::ERR_FAILED/);
+    await nav(page, 'Review').click();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/api/tracks*', async (route) => {
+      await held;
+      await route.abort('failed');
+    });
+    await nav(page, 'Practice').click();
+    await expect(page.getByRole('status')).toHaveText('Loading the track...');
+    await expect(toggle(page)).toHaveCount(0);
+    release();
+    await expect(page.getByRole('alert')).toHaveText('The track could not be loaded.');
+    await expect(toggle(page)).toHaveCount(0);
+    await page.unroute('**/api/tracks*');
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expectShown(page, 'C Major', 'degrees');
+  });
+
+  await test.step('from an unusable track to another usable one', async () => {
+    await nav(page, 'Library').click();
+    folder.remove('good.json');
+    await nav(page, 'Practice').click();
+    await expect(page.getByText(/cannot be opened/)).toBeVisible();
+    await nav(page, 'Library').click();
+    await trackLink(page, 'other').click();
+    await expectShown(page, 'A Natural minor (Aeolian)', 'degrees');
+  });
   expect(await readMark(page)).toBe('kept');
 });
 
@@ -476,10 +581,13 @@ test('issue 12 AC7: the toggle sits above the neck beside the picker, fits and r
       // The two parts side by side, each on one line and none of its text cut off.
       expect(degrees.x).toBeGreaterThanOrEqual(names.x + names.width);
       expect(Math.abs(names.height - degrees.height)).toBeLessThanOrEqual(0.5);
-      // One line of text is about 32 px with its padding; two would be about 50.
-      expect(names.height).toBeLessThanOrEqual(40);
       for (const name of ['Note names', 'Degrees'] as const) {
-        const cut = await part(page, name).evaluate((span) => span.scrollWidth - span.clientWidth);
+        const { lines, cut } = await part(page, name).evaluate((span) => {
+          const range = document.createRange();
+          range.selectNodeContents(span.firstChild!);
+          return { lines: range.getClientRects().length, cut: span.scrollWidth - span.clientWidth };
+        });
+        expect(lines, `${name} on one line`).toBe(1);
         expect(cut).toBeLessThanOrEqual(0);
       }
 
@@ -588,6 +696,30 @@ test('issue 12 AC9: Tab reaches the toggle, arrows switch it and focus stays wit
   await expect(radio(page, 'Note names')).toBeFocused();
   expect(await outline(page, 'Note names')).toBe(RING);
   expect(await outline(page, 'Degrees')).toBe('none');
+  // Painted, not clipped away: amber on all four sides, 2 to 5 px outside the part.
+  const box = (await part(page, 'Note names').boundingBox())!;
+  const picture = (await page.screenshot()).toString('base64');
+  const painted = await page.evaluate(
+    async ({ png, box }) => {
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const at = (x: number, y: number) =>
+        context.getImageData(Math.floor(x), Math.floor(y), 1, 1).data.slice(0, 3).join();
+      const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      return [
+        at(middle.x, box.y - 3.5),
+        at(middle.x, box.y + box.height + 3.5),
+        at(box.x - 3.5, middle.y),
+        at(box.x + box.width + 3.5, middle.y),
+      ];
+    },
+    { png: picture, box },
+  );
+  expect(painted).toEqual(Array(4).fill('255,193,99'));
+  await page.screenshot({ path: testInfo.outputPath('labels-focus.png') });
 
   for (const [key, name, other, mode] of [
     ['ArrowRight', 'Degrees', 'Note names', 'degrees'],
@@ -676,6 +808,7 @@ for (const { tonic, mode, scale } of [
             ],
             images: [neckName(scale, shown)],
           });
+        expect(await scrollBox(page).ariaSnapshot()).toBe(`- 'img "${neckName(scale, shown)}"'`);
       });
     }
   });
@@ -709,6 +842,35 @@ test('issue 12 AC11: switching leaves a scrolled neck where it was, by click and
       await action();
       await expect(neck(page)).toHaveAccessibleName(neckName('C Major', mode));
       expect(await place()).toEqual(before);
+    });
+  }
+});
+
+test('issue 12 AC11: neither part nor the neck moves when switching, from 360 to 1920 px', async ({
+  page,
+}, testInfo) => {
+  await openTrack(page, testInfo, 'C', 'major');
+  await page.addStyleTag({ content: '* { transition: none !important }' });
+  const layout = async () =>
+    Promise.all(
+      [
+        part(page, 'Note names'),
+        part(page, 'Degrees'),
+        toggle(page),
+        picker(page),
+        scrollBox(page),
+      ].map((locator) => locator.boundingBox()),
+    );
+
+  for (const width of WIDTHS) {
+    await test.step(`${width} px`, async () => {
+      await page.setViewportSize({ width, height: 900 });
+      await toggle(page).scrollIntoViewIfNeeded();
+      await part(page, 'Note names').click();
+      const before = await layout();
+      await part(page, 'Degrees').click();
+      await expect(radio(page, 'Degrees')).toBeChecked();
+      expect(await layout()).toEqual(before);
     });
   }
 });
@@ -769,6 +931,7 @@ async function paintedLabels(page: Page) {
         x: left + width / 2,
         y: top + height / 2,
         square: shape.tagName === 'rect',
+        size: [width, height],
         inView: left >= box.left && right <= box.right,
       };
     });
@@ -840,6 +1003,7 @@ async function paintedLabels(page: Page) {
           .filter((dot) => dot.inView)
           .map((dot) => ({
             index: dot.index,
+            dot: dot.size,
             width: ink[dot.index].right - ink[dot.index].left,
             height: ink[dot.index].bottom - ink[dot.index].top,
             ratio: ink[dot.index].ratio,
@@ -877,8 +1041,9 @@ async function expectLegibleLabels(page: Page) {
     );
     const painted = await paintedLabels(page);
     expect(painted.outside, 'label pixels outside every dot').toEqual([]);
-    for (const { index, width, height, ratio } of painted.labels) {
+    for (const { index, dot, width, height, ratio } of painted.labels) {
       const { label, length } = layout[index];
+      for (const side of dot) expect(Math.abs(side - 22), `${label} dot`).toBeLessThanOrEqual(1);
       // Not clipped or covered: the ink is about as wide and tall as the text laid out.
       expect(width, `${label} painted whole`).toBeGreaterThanOrEqual(length - 3);
       expect(height, `${label} painted whole`).toBeGreaterThanOrEqual(6);
@@ -890,42 +1055,81 @@ async function expectLegibleLabels(page: Page) {
   await scrollBox(page).evaluate((box) => (box.scrollLeft = 0));
 }
 
+// What a player can reach: 22 frets, right-handed. This one also runs against the built app.
+test('issue 12 AC4: an opened track keeps both kinds of label legible from 360 to 1920 px', async ({
+  page,
+}, testInfo) => {
+  test.slow();
+  await openTrack(page, testInfo, 'D#', 'minor');
+  await picker(page).selectOption({ label: 'D# Harmonic minor' });
+
+  for (const width of [360, 1024, 1920]) {
+    for (const [name, has] of [
+      ['Note names', 'C##'],
+      ['Degrees', 'b6'],
+    ] as const) {
+      await test.step(`${name} at ${width} px`, async () => {
+        await page.setViewportSize({ width, height: 900 });
+        await part(page, name).click();
+        await expect(neck(page).locator('text', { hasText: has }).first()).toBeAttached();
+        await expectLegibleLabels(page);
+        await neck(page).screenshot({ path: testInfo.outputPath(`neck-${has}-${width}.png`) });
+      });
+    }
+  }
+});
+
+/** The longest labels of each kind: between them every accidental, single and double. */
+const HARD_SCALES = {
+  degrees: [
+    ['C', 0, 'blues'],
+    ['C', 0, 'lydian'],
+    ['C', 0, 'phrygian'],
+  ],
+  names: [
+    ['D', 1, 'harmonic-minor'],
+    ['G', -1, 'blues'],
+  ],
+} as const;
+
 for (const orientation of ['right-handed', 'left-handed'] as const) {
   for (const fretCount of [1, 22, 36]) {
-    test(`issue 12 AC4: ${orientation} degree labels stay legible in their dots at ${fretCount} frets`, async ({
-      page,
-    }, testInfo) => {
-      test.skip(
-        testInfo.project.name !== 'chromium-dev',
-        'imports the harness from the dev server, which the built app does not serve',
-      );
-      test.slow();
-      await page.goto('/practice');
-      await expect(page.getByText('No track is selected.')).toBeVisible();
+    for (const labelMode of ['degrees', 'names'] as const) {
+      test(`issue 12 AC4: ${orientation} ${labelMode} stay legible in their dots at ${fretCount} frets`, async ({
+        page,
+      }, testInfo) => {
+        test.skip(
+          testInfo.project.name !== 'chromium-dev',
+          'imports the harness from the dev server, which the built app does not serve',
+        );
+        test.slow();
+        await page.goto('/practice');
+        await expect(page.getByText('No track is selected.')).toBeVisible();
 
-      for (const width of [360, 1024, 1920]) {
-        // Between them every accidental: b2, b3, #4, b5, b6 and b7.
-        for (const [id, scale] of [
-          ['blues', 'C Blues'],
-          ['lydian', 'C Lydian'],
-          ['phrygian', 'C Phrygian'],
-        ] as const) {
-          await test.step(`${scale} at ${width} px`, async () => {
-            await page.setViewportSize({ width, height: 900 });
-            await show(page, {
-              selection: {
-                root: { letter: 'C', alter: 0 },
-                scale: SCALES.find((candidate) => candidate.id === id)!,
-              },
-              fretCount,
-              orientation,
-              labelMode: 'degrees',
+        for (const width of [360, 1024, 1920]) {
+          for (const [letter, alter, id] of HARD_SCALES[labelMode]) {
+            await test.step(`${letter} ${alter} ${id} at ${width} px`, async () => {
+              await page.setViewportSize({ width, height: 900 });
+              const scale = SCALES.find((candidate) => candidate.id === id)!;
+              await show(page, {
+                selection: { root: { letter, alter }, scale },
+                fretCount,
+                orientation,
+                labelMode,
+              });
+              // C Blues and its like are in the table; the names are read for their accidentals.
+              if (labelMode === 'degrees') {
+                const table = `C ${scale.name}` as ScaleName;
+                expect(await readDots(page)).toEqual(expectedDots(table, labelMode, fretCount));
+              } else if (fretCount > 1) {
+                const texts = await neck(page).locator('.fretboard-note text').allTextContents();
+                expect(texts).toContain(id === 'blues' ? 'Bbb' : 'C##');
+              }
+              await expectLegibleLabels(page);
             });
-            expect(await readDots(page)).toEqual(expectedDots(scale, 'degrees', fretCount));
-            await expectLegibleLabels(page);
-          });
+          }
         }
-      }
-    });
+      });
+    }
   }
 }
