@@ -32,6 +32,11 @@ const A_MINOR_GROUPS: Groups = [
   ['Diatonic', ['A Natural minor (Aeolian)', 'A Minor pentatonic']],
   ['Idiomatic', ['A Harmonic minor', 'A Melodic minor', 'A Blues', 'A Dorian', 'A Phrygian']],
 ];
+// A flat tonic, so that a name cannot lose its accidental.
+const E_FLAT_MAJOR_GROUPS: Groups = [
+  ['Diatonic', ['Eb Major', 'Eb Major pentatonic']],
+  ['Idiomatic', ['Eb Minor pentatonic', 'Eb Blues', 'Eb Lydian', 'Eb Mixolydian']],
+];
 const names = (groups: Groups) => groups.flatMap(([, options]) => options);
 const LONGEST = 'C# Natural minor (Aeolian)';
 
@@ -44,6 +49,7 @@ const SPELLINGS: Record<string, Record<string, number>> = {
   'C Blues': { C: 0, Eb: 3, F: 5, Gb: 6, G: 7, Bb: 10 },
   'C Minor pentatonic': { C: 0, Eb: 3, F: 5, G: 7, Bb: 10 },
   'C Lydian': { C: 0, D: 2, E: 4, 'F#': 6, G: 7, A: 9, B: 11 },
+  'Eb Major': { Eb: 3, F: 5, G: 7, Ab: 8, Bb: 10, C: 0, D: 2 },
   'A Natural minor (Aeolian)': { A: 9, B: 11, C: 0, D: 2, E: 4, F: 5, G: 7 },
   'A Dorian': { A: 9, B: 11, C: 0, D: 2, E: 4, 'F#': 6, G: 7 },
   'A Harmonic minor': { A: 9, B: 11, C: 0, D: 2, E: 4, F: 5, 'G#': 8 },
@@ -144,6 +150,7 @@ async function openTrack(page: Page, testInfo: TestInfo, tonic: string, mode: st
 for (const { tonic, mode, groups } of [
   { tonic: 'C', mode: 'major', groups: C_MAJOR_GROUPS },
   { tonic: 'A', mode: 'minor', groups: A_MINOR_GROUPS },
+  { tonic: 'Eb', mode: 'major', groups: E_FLAT_MAJOR_GROUPS },
 ]) {
   test(`issue 11 AC1: a ${tonic} ${mode} track offers exactly its key's scales`, async ({
     page,
@@ -315,6 +322,30 @@ test('issue 11 AC6: a track opened from the Library starts at its own default', 
   expect(await readMark(page)).toBe('kept');
 });
 
+/** From now on, notes the track and the selected scale after every change to the page. */
+const watchChoices = (page: Page) =>
+  page.evaluate(() => {
+    const seen: [string, string][] = [];
+    Object.assign(window, { seen });
+    new MutationObserver(() => {
+      const track = document.querySelector('h3')?.textContent;
+      const choice = document.querySelector('select')?.selectedOptions[0]?.textContent;
+      if (track && choice) seen.push([track, choice]);
+    }).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+    });
+  });
+
+/** Every different scale that was selected while `track` was shown. */
+const choicesShownFor = (page: Page, track: string) =>
+  page.evaluate((name) => {
+    const { seen } = window as unknown as { seen: [string, string][] };
+    return [...new Set(seen.filter(([shown]) => shown === name).map(([, choice]) => choice))];
+  }, track);
+
 test('issue 11 AC6: Back and Forward never show the previous choice', async ({
   page,
 }, testInfo) => {
@@ -347,9 +378,12 @@ test('issue 11 AC6: Back and Forward never show the previous choice', async ({
   ] as const) {
     await test.step(`history.go(${steps})`, async () => {
       await picker(page).selectOption({ label: 'A Blues' });
+      await watchChoices(page);
       await page.evaluate((delta) => history.go(delta), steps);
       await expect(page.getByRole('heading', { level: 3 })).toHaveText(track);
       await expectScale(page, 'A Major');
+      // Not even for a moment before a reset.
+      expect(await choicesShownFor(page, track)).toEqual(['A Major']);
     });
   }
 
