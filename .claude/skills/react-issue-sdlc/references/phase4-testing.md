@@ -44,9 +44,14 @@ result.
   plus the `microphone` permission. Cover the denied-permission path too.
 - Audio playback needs a user gesture: click before asserting. Assert on reported position,
   node state or captured samples, not on a button label alone.
-- Headless runs prove signal and timing, not how it sounds. Latency, click-free loops, pitch
+- Headless runs prove signal and audio-clock timing, not how it sounds. Measure a UI time limit to
+  the updated DOM and layout, not to the next painted frame, which parallel load can delay by
+  hundreds of ms, and say so under Gaps. Latency, click-free loops, pitch
   shifting quality and recording sync on real hardware are `human` checks.
 - Fixtures are generated tones and clicks with known pitch and tempo.
+- Playwright turns Chromium's back/forward cache off, so a pass on Back from another site proves
+  nothing about real Chrome, which can restore the page as it was left. Check it without
+  `--disable-back-forward-cache`, or list it under Gaps.
 - Each spec starts with empty storage. Reload-persistence is tested deliberately.
 - Every spec fails on uncaught page errors and console errors.
 
