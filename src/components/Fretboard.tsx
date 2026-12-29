@@ -1,4 +1,10 @@
-import { highlightScale, type NoteDot, type ScaleSelection } from '../lib/fretboardNotes';
+import {
+  highlightScale,
+  noteLabels,
+  type LabelMode,
+  type NoteDot,
+  type ScaleSelection,
+} from '../lib/fretboardNotes';
 import {
   DEFAULT_FRET_COUNT,
   DOT_SIZE,
@@ -33,7 +39,7 @@ const percent = (fraction: number) => `${fraction * 100}%`;
  * A root is a rounded square and any other note a circle. The nested svg places the dot by
  * percentage while its shape and label are sized in pixels.
  */
-function Dot({ dot, x }: { dot: NoteDot; x: string }) {
+function Dot({ dot, x, label }: { dot: NoteDot; x: string; label: string }) {
   return (
     <svg
       className={dot.isRoot ? 'fretboard-note root' : 'fretboard-note'}
@@ -47,7 +53,7 @@ function Dot({ dot, x }: { dot: NoteDot; x: string }) {
         <circle r={DOT_RADIUS} />
       )}
       <text textAnchor="middle" dominantBaseline="central">
-        {formatNote(dot.note)}
+        {label}
       </text>
     </svg>
   );
@@ -62,10 +68,12 @@ export function Fretboard({
   fretCount = DEFAULT_FRET_COUNT,
   orientation = 'right-handed',
   selection,
+  labelMode = 'names',
 }: {
   fretCount?: number;
   orientation?: Orientation;
   selection?: ScaleSelection;
+  labelMode?: LabelMode;
 }) {
   const problem = fretCountProblem(fretCount);
   if (problem) return <p className="message">{problem}</p>;
@@ -78,14 +86,17 @@ export function Fretboard({
   }, ${orientation}`;
   const highlight = selection && highlightScale(selection, fretCount);
   let name = label;
+  // Read by the dots and by the neck's name, so that the two cannot differ.
+  let noteTexts: readonly string[] = [];
   let spellingProblem: string | undefined;
   if (selection && highlight) {
     // Named without the octave, which highlighting ignores.
     const root = formatNote({ letter: selection.root.letter, alter: selection.root.alter });
     const scale = `${root} ${selection.scale.name}`;
     if (highlight.ok) {
-      const notes = highlight.value.notes.map(formatNote).join(', ');
-      name = `${label}, showing ${scale}: ${notes}; root ${root}`;
+      noteTexts = noteLabels(highlight.value.notes, selection.scale, labelMode);
+      const listed = labelMode === 'degrees' ? `${scale} degrees` : scale;
+      name = `${label}, showing ${listed}: ${noteTexts.join(', ')}; root ${root}`;
     } else {
       spellingProblem = `Cannot show ${scale}: ${highlight.error.message}.`;
     }
@@ -172,6 +183,7 @@ export function Fretboard({
               <Dot
                 key={`${dot.string}-${dot.fret}`}
                 dot={dot}
+                label={noteTexts[dot.noteIndex]}
                 x={percent(dotX(dot.fret, fretCount, orientation))}
               />
             ))}

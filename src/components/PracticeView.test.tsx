@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { StrictMode } from 'react';
+import { StrictMode, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { LabelMode } from '../lib/fretboardNotes';
 import type { ListedFile, TrackListing } from '../lib/library';
 import { PracticeView } from './PracticeView';
 
@@ -63,7 +64,13 @@ const folderOf = (folder: string, files: ListedFile[]): TrackListing => ({
 
 function show(address: string) {
   history.pushState(null, '', address);
-  return render(<PracticeView />, { wrapper: StrictMode });
+  return render(<Practice />, { wrapper: StrictMode });
+}
+
+/** Holds the label mode, as App does. */
+function Practice() {
+  const [labelMode, setLabelMode] = useState<LabelMode>('names');
+  return <PracticeView labelMode={labelMode} onLabelModeChange={setLabelMode} />;
 }
 
 const latest = () => requests[requests.length - 1];
@@ -457,4 +464,150 @@ test('issue 4 AC18: unmounting aborts the request', () => {
   unmount();
 
   expect(requests.every((request) => request.signal.aborted)).toBe(true);
+});
+
+const toggle = () => screen.queryByRole('radiogroup', { name: 'Labels' });
+const option = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
+const checked = () => ['Note names', 'Degrees'].filter((name) => option(name).checked);
+
+test('issue 12 AC5: an opened track starts on note names', async () => {
+  await openSong('C', 'major');
+
+  expect(checked()).toEqual(['Note names']);
+  const name = neckName('C Major: C, D, E, F, G, A, B; root C');
+  expect(screen.queryByRole('img', { name })).not.toBeNull();
+});
+
+test('issue 12 AC7: the toggle is two options in a group named Labels, above the neck', async () => {
+  await openSong('C', 'major');
+
+  const radios = screen.getAllByRole<HTMLInputElement>('radio');
+  expect(radios).toEqual([option('Note names'), option('Degrees')]);
+  expect(radios.every((radio) => toggle()!.contains(radio))).toBe(true);
+  expect(new Set(radios.map((radio) => radio.name)).size).toBe(1);
+  expect(toggle()!.textContent).toContain('Labels');
+  expect(picker()!.compareDocumentPosition(toggle()!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(
+    toggle()!.compareDocumentPosition(fretboard()!) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+test('issue 12 AC1: switching relabels the neck both ways without another request', async () => {
+  await openSong('C', 'major');
+  choose('C Lydian');
+  const sent = requests.length;
+
+  fireEvent.click(option('Degrees'));
+
+  expect(checked()).toEqual(['Degrees']);
+  expect(chosen()).toBe('C Lydian');
+  const degrees = neckName('C Lydian degrees: 1, 2, 3, #4, 5, 6, 7; root C');
+  expect(screen.queryByRole('img', { name: degrees })).not.toBeNull();
+
+  fireEvent.click(option('Note names'));
+
+  expect(checked()).toEqual(['Note names']);
+  const names = neckName('C Lydian: C, D, E, F#, G, A, B; root C');
+  expect(screen.queryByRole('img', { name: names })).not.toBeNull();
+  expect(requests).toHaveLength(sent);
+  expect(loading()).toBeNull();
+});
+
+test('issue 12 AC3: the choice stays when another scale is selected, in both modes', async () => {
+  await openSong('A', 'minor');
+  fireEvent.click(option('Degrees'));
+
+  choose('A Blues');
+
+  expect(checked()).toEqual(['Degrees']);
+  const degrees = neckName('A Blues degrees: 1, b3, 4, b5, 5, b7; root A');
+  expect(screen.queryByRole('img', { name: degrees })).not.toBeNull();
+
+  fireEvent.click(option('Note names'));
+  choose('A Dorian');
+
+  expect(checked()).toEqual(['Note names']);
+  const names = neckName('A Dorian: A, B, C, D, E, F#, G; root A');
+  expect(screen.queryByRole('img', { name: names })).not.toBeNull();
+});
+
+test('issue 12 AC3: a track with another key shows the degrees of its own scale and root', async () => {
+  answer = () =>
+    folderOf('', [
+      audio('song.mp3'),
+      sidecar('song.json', meta('A', 'major', 96)),
+      audio('other.mp3'),
+      sidecar('other.json', meta('E', 'minor', 96)),
+    ]);
+  show('/practice?track=song.mp3');
+  await settled();
+  fireEvent.click(option('Degrees'));
+
+  act(() => {
+    history.pushState(null, '', '/practice?track=other.mp3');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+
+  expect(checked()).toEqual(['Degrees']);
+  const name = neckName('E Natural minor (Aeolian) degrees: 1, 2, b3, 4, 5, b6, b7; root E');
+  expect(screen.queryByRole('img', { name })).not.toBeNull();
+});
+
+test('issue 12 AC9: the chosen option keeps focus while the fretboard follows', async () => {
+  await openSong('C', 'major');
+  const degrees = option('Degrees');
+  degrees.focus();
+
+  fireEvent.click(degrees);
+
+  expect(document.activeElement).toBe(degrees);
+  expect(option('Degrees')).toBe(degrees);
+  expect(fretboard()?.getAttribute('aria-label')).toContain('C Major degrees');
+});
+
+test('issue 12 AC11: switching keeps the same scroll box and neck', async () => {
+  await openSong('C', 'major');
+  const image = fretboard()!;
+  const box = image.parentElement;
+
+  fireEvent.click(option('Degrees'));
+
+  expect(option('Degrees').checked).toBe(true);
+  expect(fretboard()).toBe(image);
+  expect(image.parentElement).toBe(box);
+});
+
+test.each<[string, TrackListing | null, RegExp]>([
+  ['none is selected', null, /No track is selected/],
+  ['it is not found', folderOf('', []), /could not be found/],
+  ['its sidecar is missing', folderOf('', [audio('song.mp3')]), /cannot be opened/],
+  [
+    'its sidecar is broken',
+    folderOf('', [audio('song.mp3'), sidecar('song.json', {})]),
+    /cannot be opened/,
+  ],
+])('issue 12 AC8: there is no toggle when %s', async (_, listing, message) => {
+  if (listing) answer = () => listing;
+  show(listing ? '/practice?track=song.mp3' : '/practice');
+  await settled();
+
+  expect(screen.queryByText(message)).not.toBeNull();
+  expect(toggle()).toBeNull();
+  expect(screen.queryByRole('radio')).toBeNull();
+});
+
+test('issue 12 AC8: no toggle while loading or after a failure, and one once it opens', async () => {
+  show('/practice?track=song.mp3');
+  expect(loading()).not.toBeNull();
+  expect(toggle()).toBeNull();
+
+  await act(async () => latest().fail());
+  expect(screen.queryByRole('alert')).not.toBeNull();
+  expect(toggle()).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await act(async () =>
+    latest().reply(folderOf('', [audio('song.mp3'), sidecar('song.json', meta('E', 'minor', 70))])),
+  );
+  expect(toggle()).not.toBeNull();
 });

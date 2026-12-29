@@ -1,5 +1,5 @@
 import { findPositions } from './theory/fretboard';
-import { pitchClass, success, type Note, type Result } from './theory/note';
+import { formatNote, pitchClass, success, type Note, type Result } from './theory/note';
 import { scaleNotes, type ScaleDefinition } from './theory/scale';
 
 export interface ScaleSelection {
@@ -42,4 +42,15 @@ export function highlightScale(selection: ScaleSelection, fretCount: number): Re
     return { string, fret, note, noteIndex, isRoot: pitchClass(note) === pitchClass(root) };
   });
   return success({ root, notes: notes.value, dots });
+}
+
+export type LabelMode = 'names' | 'degrees';
+
+/** One label per scale note, indexed by NoteDot.noteIndex. */
+export function noteLabels(
+  notes: readonly Note[],
+  scale: ScaleDefinition,
+  mode: LabelMode,
+): readonly string[] {
+  return mode === 'degrees' ? scale.degrees : notes.map(formatNote);
 }

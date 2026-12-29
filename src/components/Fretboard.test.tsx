@@ -508,3 +508,104 @@ test.each([
     expect(neck.getAttribute('height')).toBe('200');
   },
 );
+
+const dotTexts = (container: HTMLElement) =>
+  [...container.querySelectorAll('svg.fretboard-note')].map((dot) => dot.textContent);
+
+/** Everything about the dots but what they say. */
+const dotShapes = (container: HTMLElement) =>
+  [...container.querySelectorAll('svg.fretboard-note')].map((dot) => {
+    const copy = dot.cloneNode(true) as Element;
+    copy.querySelector('text')!.textContent = '';
+    return copy.outerHTML;
+  });
+
+test('issue 12 AC1: degree mode changes what the C Major dots say and nothing else about them', () => {
+  const { container, rerender } = show({ fretCount: 3, selection: C_MAJOR });
+  const names = [
+    'E',
+    'F',
+    'G',
+    'A',
+    'B',
+    'C',
+    'D',
+    'E',
+    'F',
+    'G',
+    'A',
+    'B',
+    'C',
+    'D',
+    'E',
+    'F',
+    'G',
+  ];
+  const degrees = [
+    '3',
+    '4',
+    '5',
+    '6',
+    '7',
+    '1',
+    '2',
+    '3',
+    '4',
+    '5',
+    '6',
+    '7',
+    '1',
+    '2',
+    '3',
+    '4',
+    '5',
+  ];
+  expect(dotTexts(container)).toEqual(names);
+  const shapes = dotShapes(container);
+
+  rerender(<Fretboard fretCount={3} selection={C_MAJOR} labelMode="degrees" />);
+
+  expect(dotTexts(container)).toEqual(degrees);
+  expect(dotShapes(container)).toEqual(shapes);
+
+  rerender(<Fretboard fretCount={3} selection={C_MAJOR} labelMode="names" />);
+  expect(dotTexts(container)).toEqual(names);
+});
+
+test('issue 12 AC2: every root dot of A minor pentatonic reads 1', () => {
+  const { container } = show({
+    selection: selectionOf('A', 'minor-pentatonic'),
+    labelMode: 'degrees',
+  });
+  const roots = [...container.querySelectorAll('svg.fretboard-note.root')];
+
+  expect(roots.length).toBeGreaterThan(0);
+  expect(new Set(roots.map((dot) => dot.textContent))).toEqual(new Set(['1']));
+  expect(new Set(dotTexts(container))).toEqual(new Set(['1', 'b3', '4', '5', 'b7']));
+});
+
+test('issue 12 AC4: a left-handed neck writes #4 as a right-handed one does', () => {
+  const { container } = show({
+    selection: selectionOf('C', 'lydian'),
+    labelMode: 'degrees',
+    orientation: 'left-handed',
+  });
+
+  expect(dotTexts(container)).toContain('#4');
+});
+
+test('issue 12 AC10: the neck name lists what the dots show', () => {
+  const selection = selectionOf('A', 'minor-pentatonic');
+  const start = 'Guitar fretboard, 6 strings, 22 frets, right-handed, showing A Minor pentatonic';
+  const { rerender } = show({ selection });
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe(
+    `${start}: A, C, D, E, G; root A`,
+  );
+
+  rerender(<Fretboard selection={selection} labelMode="degrees" />);
+
+  expect(screen.getAllByRole('img')).toHaveLength(1);
+  expect(screen.getByRole('img').getAttribute('aria-label')).toBe(
+    `${start} degrees: 1, b3, 4, 5, b7; root A`,
+  );
+});

@@ -1,24 +1,32 @@
 import { useState } from 'react';
 import type { Track } from '../data/trackLibrary';
+import type { LabelMode } from '../lib/fretboardNotes';
 import { errorLines, formatKey, formatTempo } from '../lib/library';
 import { scalesForKey, type KeyScales } from '../lib/theory/key';
 import { libraryUrl, splitTrackPath } from '../lib/trackPath';
 import { Fretboard } from './Fretboard';
 import { PracticeIcon } from './icons';
+import { LabelToggle } from './LabelToggle';
 import { Link } from './Link';
 import { useLocation } from './navigation';
 import { ScalePicker } from './ScalePicker';
 import { useTrackListing } from './useTrackListing';
 import { ViewPanel } from './ViewPanel';
 
-export function PracticeView() {
+/** The label choice is the app's, so that it is kept while this view is not shown. */
+interface LabelProps {
+  labelMode: LabelMode;
+  onLabelModeChange: (mode: LabelMode) => void;
+}
+
+export function PracticeView(props: LabelProps) {
   const { search } = useLocation();
   const path = new URLSearchParams(search).get('track');
 
   return (
     <ViewPanel title="Practice" icon={<PracticeIcon />}>
       {path ? (
-        <SelectedTrack path={path} />
+        <SelectedTrack path={path} {...props} />
       ) : (
         <>
           <p className="message">No track is selected. Choose one in the Library.</p>
@@ -38,7 +46,7 @@ function LibraryLink() {
 }
 
 /** Lists the track's folder, so the sidecar is read again on every visit. */
-function SelectedTrack({ path }: { path: string }) {
+function SelectedTrack({ path, ...labels }: { path: string } & LabelProps) {
   const { folder, fileName } = splitTrackPath(path);
   const { listing, retry } = useTrackListing(folder);
 
@@ -83,10 +91,10 @@ function SelectedTrack({ path }: { path: string }) {
       </>
     );
   }
-  return <TrackDetails track={track} />;
+  return <TrackDetails track={track} {...labels} />;
 }
 
-function TrackDetails({ track }: { track: Track }) {
+function TrackDetails({ track, ...labels }: { track: Track } & LabelProps) {
   const { sidecar } = track;
 
   if (!sidecar.ok) {
@@ -122,7 +130,7 @@ function TrackDetails({ track }: { track: Track }) {
       </dl>
       {offered.ok ? (
         // Keyed by the track, so that another track never starts with this one's choice.
-        <ScaleFretboard key={track.path} keyScales={offered.value} />
+        <ScaleFretboard key={track.path} keyScales={offered.value} {...labels} />
       ) : (
         <Fretboard />
       )}
@@ -131,15 +139,22 @@ function TrackDetails({ track }: { track: Track }) {
   );
 }
 
-/** The picker and the neck it controls. The choice starts at the key's default, the first offered. */
-function ScaleFretboard({ keyScales: { root, scales } }: { keyScales: KeyScales }) {
+/** The controls and their neck. The scale starts at the key's default, the first offered. */
+function ScaleFretboard({
+  keyScales: { root, scales },
+  labelMode,
+  onLabelModeChange,
+}: { keyScales: KeyScales } & LabelProps) {
   const [scaleId, setScaleId] = useState(scales[0].scale.id);
   const scale = scales.find((entry) => entry.scale.id === scaleId)?.scale;
 
   return (
     <>
-      <ScalePicker root={root} scales={scales} value={scaleId} onChange={setScaleId} />
-      <Fretboard selection={scale && { root, scale }} />
+      <div className="fretboard-controls">
+        <ScalePicker root={root} scales={scales} value={scaleId} onChange={setScaleId} />
+        <LabelToggle value={labelMode} onChange={onLabelModeChange} />
+      </div>
+      <Fretboard selection={scale && { root, scale }} labelMode={labelMode} />
     </>
   );
 }

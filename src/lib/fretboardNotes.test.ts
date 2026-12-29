@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { highlightScale, type ScaleSelection } from './fretboardNotes';
+import { highlightScale, noteLabels, type ScaleSelection } from './fretboardNotes';
 import { findPositions } from './theory/fretboard';
 import { MODES, scalesForKey, TONICS } from './theory/key';
 import { formatNote, parseNote } from './theory/note';
@@ -136,4 +136,34 @@ test('issue 10 AC12: the default scale of every track key can be highlighted', (
       expect(result.ok && result.value.dots.length, `${tonic} ${mode}`).toBeGreaterThan(0);
     }
   }
+});
+
+const labels = (root: string, id: string, mode: 'names' | 'degrees') =>
+  noteLabels(highlight(root, id, 3).notes, scale(id), mode).join(' ');
+
+test.each([
+  ['major', '1 2 3 4 5 6 7'],
+  ['natural-minor', '1 2 b3 4 5 b6 b7'],
+  ['harmonic-minor', '1 2 b3 4 5 b6 7'],
+  ['melodic-minor', '1 2 b3 4 5 6 7'],
+  ['major-pentatonic', '1 2 3 5 6'],
+  ['minor-pentatonic', '1 b3 4 5 b7'],
+  ['blues', '1 b3 4 b5 5 b7'],
+  ['dorian', '1 2 b3 4 5 6 b7'],
+  ['phrygian', '1 b2 b3 4 5 b6 b7'],
+  ['lydian', '1 2 3 #4 5 6 7'],
+  ['mixolydian', '1 2 3 4 5 6 b7'],
+  ['locrian', '1 b2 b3 4 b5 b6 b7'],
+])('issue 12 AC2: the degree labels of %s are %s', (id, degrees) => {
+  expect(labels('C', id, 'degrees')).toBe(degrees);
+});
+
+test.each([
+  ['A', 'minor-pentatonic', 'A C D E G', '1 b3 4 5 b7'],
+  ['C', 'blues', 'C Eb F Gb G Bb', '1 b3 4 b5 5 b7'],
+  ['C', 'lydian', 'C D E F# G A B', '1 2 3 #4 5 6 7'],
+  ['Eb', 'major', 'Eb F G Ab Bb C D', '1 2 3 4 5 6 7'],
+])('issue 12 AC2: %s %s reads %s by name and %s by degree', (root, id, names, degrees) => {
+  expect(labels(root, id, 'names')).toBe(names);
+  expect(labels(root, id, 'degrees')).toBe(degrees);
 });

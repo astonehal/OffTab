@@ -7,12 +7,12 @@ import { NotFoundView } from './components/NotFoundView';
 import { PracticeView } from './components/PracticeView';
 import { ReviewView } from './components/ReviewView';
 import { useHeadingFocus } from './components/useHeadingFocus';
+import type { LabelMode } from './lib/fretboardNotes';
 import { matchRoute, type Route } from './lib/routes';
 import { libraryUrl, practiceUrl } from './lib/trackPath';
 
-const VIEW_COMPONENTS: Record<Route, ComponentType> = {
+const VIEW_COMPONENTS: Record<Exclude<Route, 'practice'>, ComponentType> = {
   library: LibraryView,
-  practice: PracticeView,
   review: ReviewView,
   'not-found': NotFoundView,
 };
@@ -31,13 +31,19 @@ function remember(last: LastShown, route: Route, search: string): LastShown {
   return folder === last.folder && track === last.track ? last : { folder, track };
 }
 
+function OtherView({ route }: { route: Exclude<Route, 'practice'> }) {
+  const View = VIEW_COMPONENTS[route];
+  return <View />;
+}
+
 export function App() {
   const { pathname, search } = useLocation();
   const route = matchRoute(pathname);
-  const View = VIEW_COMPONENTS[route];
   useHeadingFocus(`${route}?${canonicalQuery(search)}`);
 
   const [last, setLast] = useState<LastShown>({ folder: '', track: null });
+  // Held here so that it outlives the Practice view. A reload starts again at note names.
+  const [labelMode, setLabelMode] = useState<LabelMode>('names');
   const next = remember(last, route, search);
   // Set during render, so that no frame shows the links from before.
   if (next !== last) setLast(next);
@@ -54,7 +60,11 @@ export function App() {
 
   return (
     <AppLayout route={route} links={links}>
-      <View />
+      {route === 'practice' ? (
+        <PracticeView labelMode={labelMode} onLabelModeChange={setLabelMode} />
+      ) : (
+        <OtherView route={route} />
+      )}
     </AppLayout>
   );
 }

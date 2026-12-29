@@ -461,3 +461,77 @@ test('issue 4 AC18: a reloaded Practice address shows its track', async () => {
   expect(await screen.findByText('61 BPM')).not.toBeNull();
   expect(screen.queryByText('D minor')).not.toBeNull();
 });
+
+/** A folder with a good track, one whose sidecar is broken and one with none. */
+function stubTracks() {
+  const good = '{"version":1,"key":{"tonic":"A","mode":"minor"},"tempo":61}';
+  vi.stubGlobal('fetch', async () =>
+    Response.json({
+      status: 'ok',
+      root: 'tracks',
+      folder: '',
+      folders: [],
+      files: [
+        { name: 'song.mp3', size: 1 },
+        { name: 'song.json', size: 60, text: good },
+        { name: 'broken.mp3', size: 1 },
+        { name: 'broken.json', size: 2, text: '{}' },
+        { name: 'bare.mp3', size: 1 },
+      ],
+    }),
+  );
+}
+
+const radio = (name: string) => screen.findByRole<HTMLInputElement>('radio', { name });
+
+async function expectDegreesOn() {
+  expect((await radio('Degrees')).checked).toBe(true);
+  expect(screen.getByRole('img', { name: /fretboard/ }).getAttribute('aria-label')).toContain(
+    'degrees: 1, 2, b3, 4, 5, b6, b7; root A',
+  );
+}
+
+test('issue 12 AC6: degrees stay on after leaving Practice and returning', async () => {
+  stubTracks();
+  renderAt('/practice?track=song.mp3');
+  fireEvent.click(await radio('Degrees'));
+
+  for (const away of ['Library', 'Review']) {
+    fireEvent.click(navLink(away));
+    expect(screen.queryByRole('radio')).toBeNull();
+    fireEvent.click(navLink('Practice'));
+    await expectDegreesOn();
+  }
+});
+
+test.each([
+  ['/practice', /No track is selected/],
+  ['/practice?track=broken.mp3', /cannot be opened/],
+  ['/practice?track=bare.mp3', /cannot be opened/],
+  ['/practice?track=gone.mp3', /could not be found/],
+])('issue 12 AC6: degrees stay on after passing through %s', async (through, message) => {
+  stubTracks();
+  renderAt('/practice?track=song.mp3');
+  fireEvent.click(await radio('Degrees'));
+
+  go(through);
+  expect(await screen.findByText(message)).not.toBeNull();
+  expect(screen.queryByRole('radio')).toBeNull();
+  go('/practice?track=song.mp3');
+
+  await expectDegreesOn();
+});
+
+test('issue 12 AC5: the app started again is back on note names', async () => {
+  stubTracks();
+  const first = renderAt('/practice?track=song.mp3');
+  fireEvent.click(await radio('Degrees'));
+  await expectDegreesOn();
+
+  // As near a reload as jsdom gets: nothing of the first run is left but what it stored.
+  first.unmount();
+  renderApp();
+
+  expect((await radio('Note names')).checked).toBe(true);
+  expect((await radio('Degrees')).checked).toBe(false);
+});
