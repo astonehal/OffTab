@@ -105,8 +105,10 @@ const latest = () => requests[requests.length - 1];
 const loading = () => screen.queryByText('Loading the track...');
 const libraryLink = () => screen.queryByRole('link', { name: 'Go to the Library' });
 
+// Waits for the listing and then the audio, whose loading message is a status region too.
 async function settled() {
   await waitFor(() => expect(loading()).toBeNull());
+  await waitFor(() => expect(screen.queryByText('Loading the audio...')).toBeNull());
 }
 
 test.each(['/practice', '/practice?track='])(
