@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import { build, createServer, preview } from 'vite';
-import { median } from '../lib/analysis.ts';
+import { latencyExcess, median } from '../lib/analysis.ts';
 import type {} from './page.ts';
 
 const spikeDir = resolve(import.meta.dirname, '..');
@@ -236,21 +236,21 @@ async function measureLive(browser: Browser, page: Page) {
 
   const play = [];
   const playRows: string[][] = [];
-  let plain = NaN;
+  let plain = { median: NaN, leadMs: NaN };
   for (const id of all) {
     const r = await page.evaluate((i) => window.spike.playLatency(i), id);
-    if (id === 'plain') plain = r.median;
-    play.push({ id, ...r });
+    if (id === 'plain') plain = r;
+    play.push({ id, ...r, excess: latencyExcess(r.median, plain) });
     playRows.push([
       id,
       fixed(r.median),
       `${fixed(Math.min(...r.runs))} to ${fixed(Math.max(...r.runs))}`,
-      fixed(r.median - plain),
+      fixed(latencyExcess(r.median, plain)),
     ]);
   }
   table(
-    'Play latency: play() to first captured sound, ms (median of 5). Fixed delay = the excess over "plain"',
-    ['Engine', 'Median', 'Range', 'Fixed delay'],
+    'Play latency: play() to first captured sound, ms (median of 5). Excess = over an immediate start: "plain" less the 20 ms it schedules ahead',
+    ['Engine', 'Median', 'Range', 'Excess'],
     playRows,
   );
 

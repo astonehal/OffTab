@@ -18,6 +18,9 @@ import { capture, createEngine, fileFor, newContext, sleep } from './page.ts';
 
 export type LiveId = EngineId | 'plain';
 
+/** Seconds ahead of the clock that the plain control schedules its start. */
+const PLAIN_LEAD = 0.02;
+
 /** The control: one buffer source, whose playback rate changes pitch with tempo. */
 function createPlainEngine(context: AudioContext, output: AudioNode): TempoEngine {
   let buffer: AudioBuffer;
@@ -33,7 +36,7 @@ function createPlainEngine(context: AudioContext, output: AudioNode): TempoEngin
   }
   function start(from: number) {
     release();
-    const when = context.currentTime + 0.02;
+    const when = context.currentTime + PLAIN_LEAD;
     source = context.createBufferSource();
     source.buffer = buffer;
     source.playbackRate.value = rate;
@@ -112,7 +115,8 @@ export async function playLatency(id: LiveId) {
     const first = onsetIndex(samples);
     runs.push(first < 0 ? NaN : (from + first / SAMPLE_RATE - called) * 1000);
   }
-  return { median: median(runs), runs };
+  // What was asked for, not measured: only the plain control's is known from outside its engine.
+  return { median: median(runs), runs, leadMs: id === 'plain' ? PLAIN_LEAD * 1000 : 0 };
 }
 
 /** Milliseconds from `setRate` to the point where the output's timing bends to the new tempo. */

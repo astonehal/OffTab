@@ -279,6 +279,14 @@ export function tempoBend(found: Marker[], from: number, command: number) {
   return { ms: intersection(old, next) * 1000, slopes };
 }
 
+/**
+ * An engine's play latency over an immediate start. The plain control starts `leadMs` ahead on
+ * purpose, so that lead is taken back out of its figure before subtracting.
+ */
+export function latencyExcess(ms: number, plain: { median: number; leadMs: number }): number {
+  return ms - (plain.median - plain.leadMs);
+}
+
 export function median(values: number[]): number {
   if (values.length === 0 || values.some(Number.isNaN)) return NaN;
   const sorted = [...values].sort((a, b) => a - b);
