@@ -212,6 +212,17 @@ export function burstSpan(found: Marker[]) {
   };
 }
 
+/** How many copies, how far off at most, and their energy against the main burst. */
+export function copySummary(copies: { offset: number; energy: number }[]) {
+  return {
+    copies: copies.length,
+    offset: Math.max(0, ...copies.map((c) => Math.abs(c.offset))),
+    // One loud copy at the start of a track must not stand for the rest.
+    medianEnergy: median(copies.map((c) => c.energy)),
+    maxEnergy: Math.max(0, ...copies.map((c) => c.energy)),
+  };
+}
+
 /** The original time of the marker with this index that is nearest to `position`. */
 export function originalNear(index: number, position: number): number {
   const cycle = MARKER_HZ.length * MARKER_SPACING;

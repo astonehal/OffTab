@@ -173,7 +173,7 @@ async function measureCopies(page: Page) {
       results.push({ id, rate, ...r });
       cells.push(
         r.copies
-          ? `${r.copies} in ${r.bursts}, up to ${fixed(r.offset * 1000, 0)} ms away, ${fixed(r.energy * 100, 0)}% energy`
+          ? `${r.copies} in ${r.bursts}, up to ${fixed(r.offset * 1000, 0)} ms away, energy median ${fixed(r.medianEnergy * 100)}% max ${fixed(r.maxEnergy * 100)}%`
           : 'none',
       );
     }

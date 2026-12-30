@@ -11,6 +11,7 @@ import {
 import type { EngineId, TempoEngine } from '../engines/types.ts';
 import {
   burstSpan,
+  copySummary,
   findMarkers,
   median,
   onsetIndex,
@@ -192,12 +193,7 @@ async function copiesOf(id: Offline, rate: number) {
   const { samples } = await render(id, markers(20), rate);
   const found = findMarkers(samples, SAMPLE_RATE, id === 'plain' ? () => rate : undefined);
   const { main, copies } = splitCopies(found);
-  return {
-    bursts: main.length,
-    copies: copies.length,
-    offset: Math.max(0, ...copies.map((c) => Math.abs(c.offset))),
-    energy: Math.max(0, ...copies.map((c) => c.energy)),
-  };
+  return { bursts: main.length, ...copySummary(copies) };
 }
 
 /** How far the output lags the ideal timing, offline: median over the markers, and the onset. */
