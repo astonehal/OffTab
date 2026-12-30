@@ -492,3 +492,51 @@ test('issue 14 AC11: a drag left unfinished on leaving does not keep a later end
 
   expect(player.getSnapshot().state).toBe('stopped');
 });
+
+/** Playing from here, the slider follows the audio, takes arrows and stops at the end. */
+function expectSliderLive() {
+  press('Play');
+  pass(10);
+  expect(readout('0:09 / 3:20')).not.toBeNull();
+  key('ArrowRight');
+  expect(readout('0:14 / 3:20')).not.toBeNull();
+  runOut();
+  expectStoppedAtStart();
+}
+
+// A disabled slider takes no pointer capture, so no lostPointerCapture ever follows these presses.
+test('issue 14 AC15: a press on the slider while loading starts no drag', async () => {
+  let arrive!: (data: ArrayBuffer) => void;
+  fetchAudio.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+  await show();
+
+  pressPointer();
+  arrive(new ArrayBuffer(8));
+  await settle();
+
+  expectSliderLive();
+});
+
+test('issue 14 AC15: a press on the slider after a failed load starts no drag', async () => {
+  fetchAudio.mockRejectedValueOnce(new Error('HTTP 404'));
+  await show();
+
+  pressPointer();
+  press('Try again');
+  await settle();
+
+  expectSliderLive();
+});
+
+test('issue 14 AC15: a drag under way when the controls go disabled is given up', async () => {
+  await show();
+  pressPointer();
+  seek(60);
+
+  act(() => player.load('other.mp3'));
+  await settle();
+  act(() => player.load('a/song.mp3'));
+  await settle();
+
+  expectSliderLive();
+});

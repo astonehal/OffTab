@@ -44,14 +44,16 @@ export function PlayerControls({
   const drag = useRef<{ to: number | null } | null>(null);
   const [draft, setDraft] = useState<number | null>(null);
 
-  // Leaving during a drag: the release never arrives.
+  // A drag is given up on leaving, or when the slider is disabled or enabled again: the release
+  // may never arrive.
   useEffect(
     () => () => {
       if (drag.current) player.letGo(null);
       drag.current = null;
     },
-    [player],
+    [player, ready],
   );
+  if (!ready && draft !== null) setDraft(null);
 
   const duration = ready ? snapshot.duration : 0;
   const shown = ready ? (draft ?? position) : 0;
@@ -105,7 +107,8 @@ export function PlayerControls({
           disabled={!ready}
           onChange={(event) => change(Number(event.target.value))}
           onPointerDown={(event) => {
-            if (event.button !== 0) return;
+            // A disabled slider still gets this, and takes no capture to end the drag with.
+            if (!ready || event.button !== 0) return;
             drag.current = { to: null };
             setDraft(shown);
             player.hold();

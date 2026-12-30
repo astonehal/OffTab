@@ -791,6 +791,32 @@ test('issue 14 AC15: a thumb held until the audio runs out plays on from where i
   await expectSilentAt(page, 0);
 });
 
+test('issue 14 AC15: a press on the slider while loading leaves it working once loaded', async ({
+  page,
+}, testInfo) => {
+  const folder = rampTrack(testInfo, 'ramp.wav', 3);
+  await watchAudio(page);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/audio*', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(practiceUrl(`${folder.name}/ramp.wav`));
+  await expect(loading(page)).toBeVisible();
+  await expect(slider(page)).toBeDisabled();
+
+  await clickSeek(page, 0.5);
+  release();
+  await ready(page);
+  await button(page, 'Play').click();
+
+  await expect.poll(() => value(page)).toBeGreaterThan(0.5);
+  await expect(button(page, 'Play')).toBeVisible({ timeout: 6000 });
+  await expect(time(page)).toHaveText('0:00 / 0:03');
+  await expectSilentAt(page, 0);
+});
+
 test('issue 14 AC11: at the end it stops at 0:00, shows Play and does not repeat', async ({
   page,
 }, testInfo) => {
