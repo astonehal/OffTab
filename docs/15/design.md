@@ -250,4 +250,13 @@ tasks:
     summary: User supplies clips, tries the prototype and scores by ear; results and recommendation are then recorded
 ```
 
-## Status: DRAFT
+## Amendment 2026-12-30: listening material
+
+At the design gate the user wrote: "I have supplied a number of backing tracks in
+docs/15/SuppliedBackingTracks. Their Title metadata contains the key." (path shortened from the
+absolute one). The listening clips are chosen from that folder instead of `tracks/spike-15/`, so T7
+step 1 is already done. The files are git-ignored by their audio extension and are never committed.
+No BPM is needed: tempo is a percentage of the original. They are full tracks, not 30 s clips, and
+are `.m4a`, so they are only for listening in Chrome or Edge; the measurements use generated audio.
+
+## Status: APPROVED
