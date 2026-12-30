@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import type { ListedFile, TrackListing } from '../lib/library';
-import { buildContents, fetchListing } from './trackLibrary';
+import { buildContents, fetchAudio, fetchListing } from './trackLibrary';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -209,4 +209,25 @@ test('issue 4 AC16: file names that compare equal are ordered the same way every
     const { tracks } = await contents(order);
     expect(tracks.map((track) => track.fileName)).toEqual(['Song.mp3', 'song.mp3']);
   }
+});
+
+test('issue 14 AC1: fetchAudio asks for the track without any cache and returns its bytes', async () => {
+  const fetch = stubFetch(new Response(new Uint8Array([1, 2, 255])));
+  const { signal } = new AbortController();
+
+  const data = await fetchAudio('My Songs/a & b#1+2.mp3', signal);
+
+  expect([...new Uint8Array(data)]).toEqual([1, 2, 255]);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  const [url, init] = fetch.mock.calls[0];
+  const asked = new URL(url, 'http://localhost');
+  expect(asked.pathname).toBe('/api/audio');
+  expect(asked.searchParams.get('track')).toBe('My Songs/a & b#1+2.mp3');
+  expect(init).toEqual({ cache: 'no-store', signal });
+});
+
+test.each([404, 500, 405])('issue 14 AC6: fetchAudio rejects on HTTP %s', async (status) => {
+  stubFetch(new Response(new Uint8Array([1]), { status }));
+
+  await expect(fetchAudio('a.mp3', new AbortController().signal)).rejects.toThrow(`${status}`);
 });
