@@ -23,7 +23,8 @@ own commit first. Before issue #1 there is nothing to verify.
    Show the content of any text file the user must still create or copy. Never tick one off with your own automation.
 4. A blocker or a wrong design assumption: amend (see phase 2) before building further on it.
 5. Before the gate:
-   - `bash .claude/skills/react-issue-sdlc/scripts/verify.sh` on a clean tree, all `exit=0`.
+   - `bash .claude/skills/react-issue-sdlc/scripts/verify.sh` on a clean tree, all `exit=0`, or
+     reuse a run ("Full check" in `SKILL.md`).
    - Write `implementation.md` with those results and commit it.
    - `bash .claude/skills/react-issue-sdlc/scripts/check-phase3-gate.sh <n>` prints nothing (it needs
      the committed doc).

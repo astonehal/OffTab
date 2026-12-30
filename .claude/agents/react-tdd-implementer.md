@@ -16,7 +16,9 @@ contract, React and browser rules and fix rules.
   share a wave with other implementers, report it instead. If the design is wrong or more scope
   is needed, stop and report it; do not work around it.
 - Add no dependency the design does not list.
-- Run commands in the foreground with untruncated results. Never run watch mode.
+- Run commands in the foreground with a 600000 ms timeout and untruncated results; do not end your
+  turn while one is running. Never run watch mode. Run `verify.sh --no-e2e` and the specs you
+  touched; the main thread runs the full check.
 - Do not push. Stop any server you start.
 
 Report: files changed, commit hashes, the RED failure message, the passing command output, and

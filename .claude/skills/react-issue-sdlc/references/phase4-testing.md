@@ -15,12 +15,8 @@ result.
    otherwise write "cause not known". Investigate and try a workaround before offering it. For
    a failure seen at rate p, about 3/p clean runs are needed to suggest it is gone; with fewer,
    say "not proven gone".
-4. Run `verify.sh` on the committed tree. Reuse the last full clean run instead, quoting its
-   RESULT lines and commit, if `git status --porcelain` is empty and
-   `git diff --quiet <that commit> HEAD -- . ':(exclude)docs/<n>' ':(exclude).claude'` exits 0.
-   Exclude no other docs: a unit test reads `docs/sidecar-format.md`.
-   Run the new specs three times
-   (`--repeat-each=3`) to catch flakiness.
+4. Main thread: run `verify.sh` on the committed tree, or reuse a run ("Full check" in
+   `SKILL.md`). Tester: run the new specs three times (`--repeat-each=3`) to catch flakiness.
 5. For visual ACs, capture screenshots and open them yourself before claiming a pass.
 6. Write `testing.md`, commit, push, run the gate.
 

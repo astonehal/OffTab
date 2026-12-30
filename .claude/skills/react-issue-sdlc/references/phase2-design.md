@@ -65,6 +65,9 @@ tasks:
 - For each new resource (listener, timer, animation frame, `AudioContext`, audio node,
   `MediaStream`, object URL, worker) name what releases it. React StrictMode mounts effects
   twice; the design must survive that.
+- For an action that lasts (a drag, a recording), state what happens if, before it ends, the track
+  ends, another loads, the control is disabled or the view unmounts. In Chromium a disabled range
+  input still gets `pointerdown`, with no `lostpointercapture` after it.
 - Audio design states: what the clock is (`AudioContext.currentTime`, never `Date.now` or a
   React state tick), how a user gesture unlocks playback, and who owns the audio graph so it
   survives route changes.

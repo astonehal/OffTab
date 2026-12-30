@@ -48,7 +48,8 @@ src/components/   React views and controls
 src/lib/          Pure logic (theory engine, parsers, analysis); no React, no DOM
 src/data/         Schemas, loaders, storage
 src/audio/        Web Audio graph, recorder, worklets
-server/           Node code of the Vite plugin that lists tracks/ (dev and preview servers only)
+server/           Node code of the Vite plugin that lists tracks/ and serves its audio files (dev
+and preview servers only)
 e2e/              Playwright specs
 spikes/           Throwaway research code; never imported by src/
 ```

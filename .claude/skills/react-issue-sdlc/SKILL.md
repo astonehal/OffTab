@@ -138,6 +138,14 @@ If an agent type is not listed in the session (agents load at session start), us
   docs, add instrumentation, or (offer first, it costs more) hand the raw evidence to a fresh
   `opus` agent without your theory.
 
+## Full check
+
+`verify.sh` without flags takes about 6 minutes. Only the main thread runs it. Wherever a phase asks
+for it, reuse the last full clean run instead, quoting its RESULT lines and commit, if
+`git status --porcelain` is empty and
+`git diff --quiet <that commit> HEAD -- . ':(exclude)docs/<n>' ':(exclude).claude'` exits 0.
+Exclude no other docs: a unit test reads `docs/sidecar-format.md`.
+
 ## Running servers
 
 Start the dev server only when a step needs it, in the background, and stop it by its task id
