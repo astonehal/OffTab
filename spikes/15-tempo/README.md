@@ -28,6 +28,11 @@ All test audio is generated in the browser. The command prints markdown tables a
 `-- --only=echo` (silent, about a minute) counts fainter copies of each burst, and `-- --only=position`
 (a few minutes, opens a browser window) runs the position test alone.
 
+`-- --only=clicks` (silent, about a minute) renders bass and chords with nothing above 1.5 kHz and
+reports what each engine put above 6 kHz, as energy and as clicks per second. It also renders
+full-scale drums and chords and counts the output samples over 1.0. The media element cannot render
+offline and is not in either table.
+
 The live runs open a browser window and play faint test tones on the real output device. Leave the
 machine idle while they run.
 

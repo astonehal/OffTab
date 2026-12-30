@@ -115,6 +115,70 @@ export function gaps(
   return found;
 }
 
+/** Where "high" starts, and how high a peak up there must be to count as a click. */
+export const CLICK_HZ = 6000;
+export const CLICK_LEVEL = 0.003;
+
+/**
+ * What is above `hz`: a steep windowed-sinc filter (Blackman), so that loud low notes do not leak
+ * through. Only where the whole filter fits, so the ends of the samples add nothing.
+ */
+export function highpass(samples: Float32Array, sampleRate: number, hz = CLICK_HZ): Float32Array {
+  const half = 255;
+  const taps = new Float64Array(2 * half + 1);
+  let sum = 0;
+  for (let n = -half; n <= half; n++) {
+    const x = (Math.PI * n) / (half + 1);
+    const blackman = 0.42 + 0.5 * Math.cos(x) + 0.08 * Math.cos(2 * x);
+    const sinc = n
+      ? Math.sin((2 * Math.PI * hz * n) / sampleRate) / (Math.PI * n)
+      : (2 * hz) / sampleRate;
+    taps[n + half] = sinc * blackman;
+    sum += taps[n + half];
+  }
+  // The low-pass, exact at 0 Hz, taken away from the signal itself.
+  for (let i = 0; i < taps.length; i++) taps[i] /= -sum;
+  taps[half] += 1;
+  const out = new Float32Array(Math.max(0, samples.length - taps.length + 1));
+  for (let i = 0; i < out.length; i++) {
+    let y = 0;
+    for (let k = 0; k < taps.length; k++) y += taps[k] * samples[i + k];
+    out[i] = y;
+  }
+  return out;
+}
+
+/**
+ * Energy above `CLICK_HZ` in dB against the whole, and clicks per second up there: peaks over
+ * `CLICK_LEVEL`, those within 2 ms of the last counted one belonging to it.
+ */
+export function clicks(samples: Float32Array, sampleRate: number) {
+  const high = highpass(samples, sampleRate);
+  let count = 0;
+  let last = -Infinity;
+  high.forEach((x, i) => {
+    if (Math.abs(x) <= CLICK_LEVEL || i - last < 0.002 * sampleRate) return;
+    count++;
+    last = i;
+  });
+  return {
+    db: 20 * Math.log10(rms(high) / rms(samples)),
+    count,
+    perSecond: count / (high.length / sampleRate),
+  };
+}
+
+/** The largest sample, and how many are beyond full scale. */
+export function overs(samples: Float32Array) {
+  let peak = 0;
+  let over = 0;
+  for (const x of samples) {
+    peak = Math.max(peak, Math.abs(x));
+    if (Math.abs(x) > 1) over++;
+  }
+  return { peak, over };
+}
+
 export interface Marker {
   time: number; // energy centre, seconds into the samples
   index: number; // 0 to 15, from the frequency

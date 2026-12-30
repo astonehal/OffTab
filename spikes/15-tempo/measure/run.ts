@@ -1,6 +1,6 @@
 // One command for every comparison: serves the spike with Vite, drives it with Playwright's
 // Chromium, prints markdown tables and writes the numbers to test-results/spike-15/.
-//   npm --prefix spikes/15-tempo run measure [-- --only=cpu|pitch|live]
+//   npm --prefix spikes/15-tempo run measure [-- --only=cpu|pitch|echo|clicks|live|position]
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -17,7 +17,7 @@ const RATES = [0.5, 0.75, 1, 1.2];
 const TONES = [82.4, 440, 1318.5];
 
 const { values } = parseArgs({ options: { only: { type: 'string' } } });
-const sections = ['cpu', 'pitch', 'echo', 'live', 'position'] as const;
+const sections = ['cpu', 'pitch', 'echo', 'clicks', 'live', 'position'] as const;
 if (values.only && !sections.includes(values.only as (typeof sections)[number])) {
   throw new Error(`--only takes ${sections.join(', ')}`);
 }
@@ -185,6 +185,61 @@ async function measureCopies(page: Page) {
     rows,
   );
   return results;
+}
+
+/** Added high-frequency energy and clicks, and output beyond full scale. All offline. */
+async function measureClicks(page: Page) {
+  const ids = ['plain', 'signalsmith', 'signalsmith-default', 'soundtouch'] as const;
+  const clickResults: object[] = [];
+  const clickRows: string[][] = [];
+  const clickCell = async (id: (typeof ids)[number], rate: number, injected = 0) => {
+    const r = await page.evaluate(([i, x, j]) => window.spike.clicksOf(i, x, j), [
+      id,
+      rate,
+      injected,
+    ] as const);
+    if (!(r.level > 0.02)) throw new Error(`${id} at ${rate} rendered silence`);
+    clickResults.push({ id, rate, injected, ...r });
+    return `${fixed(r.db)} dB, ${r.count ? `${fixed(r.perSecond, 2)}/s (${r.count})` : 'none'}`;
+  };
+  for (const id of ids) {
+    const cells: string[] = [id];
+    for (const rate of RATES) cells.push(await clickCell(id, rate));
+    clickRows.push(cells);
+  }
+  const jump = await clickCell('plain', 1, 0.01);
+  clickRows.push(['control: plain at 100%, one sample moved by 0.01', '', '', jump, '']);
+  table(
+    'Clicks: bass and chords with nothing above 1.5 kHz; energy above 6 kHz against the total, and peaks over 0.003 up there per second (count)',
+    ['Engine', ...RATES.map(percent)],
+    clickRows,
+  );
+
+  const overResults: object[] = [];
+  const overRows: string[][] = [];
+  const overCell = async (id: (typeof ids)[number], rate: number, peak = 1) => {
+    const r = await page.evaluate(([i, x, p]) => window.spike.oversOf(i, x, p), [
+      id,
+      rate,
+      peak,
+    ] as const);
+    if (!(r.level > 0.02)) throw new Error(`${id} at ${rate} rendered silence`);
+    overResults.push({ id, rate, inputPeak: peak, ...r });
+    return `${fixed(r.peak, 3)} (${r.over})`;
+  };
+  for (const id of ids) {
+    const cells: string[] = [id];
+    for (const rate of RATES) cells.push(await overCell(id, rate));
+    overRows.push(cells);
+  }
+  const loud = await overCell('plain', 1, 1.1);
+  overRows.push(['control: plain at 100%, input peak 1.1', '', '', loud, '']);
+  table(
+    'Full-scale drums and chords (input peak 1.0): output peak (samples over 1.0, which a device would clip)',
+    ['Engine', ...RATES.map(percent)],
+    overRows,
+  );
+  return { clicks: clickResults, overs: overResults };
 }
 
 const LIVE = ['signalsmith', 'soundtouch', 'element'] as const;
@@ -412,6 +467,7 @@ try {
   if (wanted('cpu')) save('cpu', await measureCpu(page));
   if (wanted('pitch')) save('pitch', await measurePitch(page));
   if (wanted('echo')) save('echo', await measureCopies(page));
+  if (wanted('clicks')) save('clicks', await measureClicks(page));
   if (values.only === 'position') {
     const headed = await chromium.launch({ headless: false, args: autoplay });
     try {

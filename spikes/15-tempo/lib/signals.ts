@@ -78,6 +78,51 @@ export function drumsAndChords(seconds: number, sampleRate = SAMPLE_RATE): Stere
   return stereo(out);
 }
 
+/** 0 to 1 over `attack`, then back to 0 over the last `release` of `length`, all in seconds. */
+function fade(t: number, length: number, attack: number, release: number): number {
+  const x = Math.max(0, Math.min(1, t / attack, (length - t) / release));
+  return 0.5 - 0.5 * Math.cos(Math.PI * x);
+}
+
+/**
+ * Bass notes and held chords with nothing above about 1 kHz and no sudden edge, so that anything
+ * high in a render of it was put there by the engine.
+ */
+export function bassAndChords(seconds: number, sampleRate = SAMPLE_RATE): Stereo {
+  const out = new Float32Array(Math.round(seconds * sampleRate));
+  const chords = [
+    [220, 277.18, 329.63],
+    [174.61, 220, 261.63],
+    [196, 261.63, 329.63],
+    [196, 246.94, 293.66],
+  ];
+  const bass = [55, 43.65, 65.41, 49];
+  for (let i = 0; i < out.length; i++) {
+    const t = i / sampleRate;
+    const bar = Math.floor(t / 2) % chords.length;
+    // A bass note every half second, an octave up on the off-beats.
+    const beat = t % 0.5;
+    const root = bass[bar] * (Math.floor(t / 0.5) % 2 ? 2 : 1);
+    let note = 0;
+    for (let h = 1; h <= 3; h++) note += Math.sin(2 * Math.PI * root * h * beat) / h;
+    let chord = 0;
+    for (const hz of chords[bar]) {
+      for (let h = 1; h <= 3; h++) chord += Math.sin(2 * Math.PI * hz * h * t) / (h * h);
+    }
+    out[i] =
+      fade(t, seconds, 0.1, 0.1) *
+      (0.25 * Math.exp(-beat * 4) * fade(beat, 0.5, 0.01, 0.05) * note +
+        0.08 * fade(t % 2, 2, 0.05, 0.05) * chord);
+  }
+  return stereo(out);
+}
+
+/** Scaled so that the loudest sample is exactly `peak`. */
+export function normalize([left]: Stereo, peak = 1): Stereo {
+  const loudest = left.reduce((max, x) => Math.max(max, Math.abs(x)), 0);
+  return stereo(left.map((x) => (x / loudest) * peak));
+}
+
 /** 16-bit PCM WAV, for the media element engine and for file inputs. */
 export function encodeWav(channels: Float32Array[], sampleRate = SAMPLE_RATE): ArrayBuffer {
   const frames = channels[0].length;

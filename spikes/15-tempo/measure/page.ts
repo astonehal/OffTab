@@ -11,22 +11,26 @@ import {
 import type { EngineId, TempoEngine } from '../engines/types.ts';
 import {
   burstSpan,
+  clicks,
   copySummary,
   findMarkers,
   median,
   onsetIndex,
+  overs,
   pitch,
   rms,
   unwrap,
   splitCopies,
 } from '../lib/analysis.ts';
 import {
+  bassAndChords,
   drumsAndChords,
   encodeWav,
   markers,
   markerTime,
   MARKER_LENGTH,
   MARKER_SPACING,
+  normalize,
   SAMPLE_RATE,
   sine,
   type Stereo,
@@ -209,6 +213,27 @@ async function delayOf(id: Offline, rate: number) {
   };
 }
 
+const CLICK_SECONDS = 16;
+
+/**
+ * What a render of bass and chords, which has nothing high in it, has above 6 kHz. The first and
+ * last half second are left out. `injected` moves one sample by that much, as a control.
+ */
+async function clicksOf(id: Offline, rate: number, injected = 0) {
+  const { samples, start } = await render(id, bassAndChords(CLICK_SECONDS), rate);
+  const from = Math.round((start + 0.5) * SAMPLE_RATE);
+  const to = Math.round((start + CLICK_SECONDS / rate - 0.5) * SAMPLE_RATE);
+  const middle = samples.slice(from, to);
+  middle[Math.floor(middle.length / 2)] += injected;
+  return { ...clicks(middle, SAMPLE_RATE), level: rms(middle) };
+}
+
+/** Peak and samples beyond full scale in a render of drums and chords that just reach `peak`. */
+async function oversOf(id: Offline, rate: number, peak = 1) {
+  const { samples } = await render(id, normalize(drumsAndChords(CLICK_SECONDS), peak), rate);
+  return { ...overs(samples), level: rms(samples) };
+}
+
 /** Seconds from a decoded buffer of 5 minutes to an engine ready to play it. */
 async function loadOf(id: EngineId) {
   const context = await newContext();
@@ -222,7 +247,17 @@ async function loadOf(id: EngineId) {
   return seconds;
 }
 
-export const spike = { cpu, pitchOf, durationOf, copiesOf, delayOf, loadOf, ...live };
+export const spike = {
+  cpu,
+  pitchOf,
+  durationOf,
+  copiesOf,
+  delayOf,
+  clicksOf,
+  oversOf,
+  loadOf,
+  ...live,
+};
 
 declare global {
   interface Window {
