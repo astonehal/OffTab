@@ -312,6 +312,78 @@ describe.each([
     expect((await send(server(), audio('sub/wav/tone.wav'))).status).toBe(200);
   });
 
+  /**
+   * Asks for a file, gives up while the server is between opening and sending it, and lets the
+   * server go on only once it has seen the client go. `after` is what `stat` then does.
+   */
+  async function abortBeforeSending(track: string, after: () => void = () => {}) {
+    vi.mocked(fsPromises.open).mockClear();
+    const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
+    let reached = () => {};
+    const atStat = new Promise<void>((resolve) => (reached = resolve));
+    let go = () => {};
+    const gate = new Promise<void>((resolve) => (go = resolve));
+    vi.mocked(fsPromises.open).mockImplementationOnce(async (...args) => {
+      const handle = await actual.open(...args);
+      const stat = handle.stat.bind(handle);
+      handle.stat = (async () => {
+        reached();
+        await gate;
+        after();
+        return stat();
+      }) as typeof handle.stat;
+      return handle;
+    });
+    const listening = server() as http.Server;
+    const gone = new Promise<void>((resolve) =>
+      listening.prependOnceListener('request', (_, res) => res.once('close', () => resolve())),
+    );
+    const { port } = listening.address() as AddressInfo;
+    const request = http.get({ host: '127.0.0.1', port, path: audio(track), agent: false });
+    request.on('error', () => {});
+    await atStat;
+    request.destroy();
+    await gone;
+    go();
+    await expect.poll(stillOpen).toBe(0);
+  }
+
+  /** What the server logs from now on, in either server. */
+  function logged() {
+    const messages: string[] = [];
+    for (const logger of [dev.config.logger, built.config.logger]) {
+      vi.spyOn(logger, 'error').mockImplementation((message) => void messages.push(message));
+    }
+    return messages;
+  }
+
+  test('issue 14 AC1: a download given up before sending starts is not an error', async () => {
+    const messages = logged();
+    try {
+      await abortBeforeSending('sub/wav/tone.wav');
+      // A turn for the rejection to be handled.
+      expect((await send(server(), audio('sub/wav/tone.wav'))).status).toBe(200);
+
+      expect(messages).toEqual([]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  test('issue 14 AC16: a real failure after the client has gone is still logged', async () => {
+    const messages = logged();
+    try {
+      await abortBeforeSending('sub/wav/tone.wav', () => {
+        throw Object.assign(new Error('EIO: read failed'), { code: 'EIO' });
+      });
+
+      await expect.poll(() => messages.length).toBe(1);
+      expect(messages[0]).toContain('Could not send an audio file: Error: EIO: read failed');
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   test.each([
     '',
     'track=',

@@ -95,8 +95,8 @@ export function trackLibrary(options: { dir?: string }): Plugin {
         const track = params.get('track') ?? '';
         sendAudio(tracksDir, track, req.method === 'HEAD', res).catch((error: unknown) => {
           const { code } = error as NodeJS.ErrnoException;
-          // The browser gave up on the download.
-          if (code === 'ERR_STREAM_PREMATURE_CLOSE') return;
+          // The browser gave up on the download: during it, or before it could start.
+          if (code === 'ERR_STREAM_PREMATURE_CLOSE' || code === 'ERR_STREAM_UNABLE_TO_PIPE') return;
           if (!res.headersSent) {
             // ENOENT: the file went after it was found.
             res.writeHead(code === 'ENOENT' ? 404 : 500, PROTECTIVE_HEADERS).end();
