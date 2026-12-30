@@ -2,10 +2,12 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { TestInfo } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 import react from '@vitejs/plugin-react';
 import { createServer, preview } from 'vite';
 import { trackLibrary } from '../server/trackPlugin.ts';
+import { isAudioName } from '../src/lib/library';
+import { toneWav } from './audioFixtures';
 import { TRACK_DIR } from './trackDir';
 
 export const PROJECT_DIR = fileURLToPath(new URL('..', import.meta.url));
@@ -17,6 +19,13 @@ export const label = (dir: string) => path.relative(PROJECT_DIR, dir).replaceAll
 export const sidecar = (tonic: string, mode: string, tempo: number, extra: object = {}) =>
   JSON.stringify({ version: 1, key: { tonic, mode }, tempo, ...extra });
 
+/**
+ * Waits until the open track's audio is decoded. Until then Practice also has the status region of
+ * the loading message, and the layout below the player is about to move.
+ */
+export const audioReady = (page: Page) =>
+  expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled();
+
 /** A subfolder of the served track folder that only this test run writes to. */
 export function trackFolder(testInfo: TestInfo) {
   const { project, testId, repeatEachIndex, retry } = testInfo;
@@ -26,11 +35,11 @@ export function trackFolder(testInfo: TestInfo) {
   return {
     name,
     dir,
-    /** The audio is placeholder bytes: nothing here plays it. */
-    write(relative: string, content = 'placeholder') {
+    /** Without content, a file with an audio name is a tone that decodes, whatever its extension. */
+    write(relative: string, content?: string | Buffer) {
       const file = path.join(dir, relative);
       mkdirSync(path.dirname(file), { recursive: true });
-      writeFileSync(file, content);
+      writeFileSync(file, content ?? (isAudioName(relative) ? toneWav() : 'placeholder'));
     },
     mkdir: (relative: string) => mkdirSync(path.join(dir, relative), { recursive: true }),
     remove: (relative: string) => rmSync(path.join(dir, relative), { recursive: true }),

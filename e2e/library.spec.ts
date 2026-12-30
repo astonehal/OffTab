@@ -5,6 +5,7 @@ import path from 'node:path';
 import { expect, test as base, type Locator, type Page } from '@playwright/test';
 import { libraryUrl, practiceUrl } from '../src/lib/trackPath';
 import { TRACK_DIR } from './trackDir';
+import { silentMp3 } from './audioFixtures';
 import { label, sidecar, startServer, trackFolder } from './trackFixtures';
 
 // Every test fails on console errors and uncaught page errors. A test that breaks the server on
@@ -38,6 +39,15 @@ const navLink = (page: Page, name: string) =>
 const emptyState = (page: Page) => page.getByText('No tracks here yet.');
 const tryAgain = (page: Page) => page.getByRole('button', { name: 'Try again' });
 const rootAddress = /\/library$/;
+const playButton = (page: Page) => page.getByRole('button', { name: 'Play', exact: true });
+const stopButton = (page: Page) => page.getByRole('button', { name: 'Stop', exact: true });
+const seekSlider = (page: Page) => page.getByRole('slider', { name: 'Seek' });
+
+/** No player at all: neither button under any of its names, and no slider. */
+async function expectNoPlayer(page: Page) {
+  await expect(page.getByRole('button', { name: /^(Play|Pause|Stop)$/ })).toHaveCount(0);
+  await expect(seekSlider(page)).toHaveCount(0);
+}
 
 /** Marks the document, so that a reload can be told apart from a change of view. */
 const mark = (page: Page) => page.evaluate(() => Object.assign(window, { marker: 'kept' }));
@@ -58,7 +68,11 @@ async function expectPractice(page: Page, name: string, key: string, tempo: stri
   await expect(page.getByRole('heading', { level: 3 })).toHaveText(name);
   await expect(page.getByText(key, { exact: true })).toBeVisible();
   await expect(page.getByText(tempo, { exact: true })).toBeVisible();
-  await expect(page.getByText('Playback comes later.')).toBeVisible();
+  // Loaded and stopped: the 2.5 s tone that stands for every track here.
+  await expect(playButton(page)).toBeEnabled();
+  await expect(stopButton(page)).toBeEnabled();
+  await expect(seekSlider(page)).toHaveValue('0');
+  await expect(page.getByText('0:00 / 0:02', { exact: true })).toBeVisible();
 }
 
 test('issue 4 AC1 AC2 AC5 AC15 AC16: a folder lists its folders, then its tracks', async ({
@@ -507,6 +521,7 @@ test('issue 4 AC20: a track that is missing or no longer loads says so', async (
   const expectLibraryLink = async (message: string | RegExp) => {
     await expect(page.getByText(message)).toBeVisible();
     await expect(page.getByText(/BPM|Playback/)).toHaveCount(0);
+    await expectNoPlayer(page);
     await link(page, 'Go to the Library').click();
     await expect(page).toHaveURL(rootAddress);
   };
@@ -850,10 +865,72 @@ test('issue 4 AC20: an odd Practice address says the track could not be found', 
     await page.goto(practiceUrl(track));
     await expect(page.getByText(`The track ${track} could not be found.`)).toBeVisible();
     await expect(page.getByText(/BPM|Playback/)).toHaveCount(0);
+    await expectNoPlayer(page);
     await expect(link(page, 'Go to the Library')).toBeVisible();
   }
 
   // Broken percent-encoding, as from a cut-off copy of an address.
   await page.goto('/practice?track=%E0%A4%A');
   await expect(page.getByText(/could not be found/)).toBeVisible();
+});
+
+test('issue 14 AC1: a WAV and an MP3 open silent at 0:00, each with its own duration', async ({
+  page,
+}, testInfo) => {
+  const folder = trackFolder(testInfo);
+  folder.write('tone.wav');
+  folder.write('tone.json', sidecar('A', 'major', 96));
+  folder.write('quiet.mp3', silentMp3());
+  folder.write('quiet.json', sidecar('D', 'minor', 80));
+  // Counts the sources started, so that "silent" is not taken from a button's label alone.
+  await page.addInitScript(() => {
+    const { start } = AudioBufferSourceNode.prototype;
+    Object.assign(window, { starts: 0 });
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      (window as unknown as { starts: number }).starts += 1;
+      start.apply(this, args);
+    };
+  });
+  const starts = () => page.evaluate(() => (window as unknown as { starts: number }).starts);
+
+  for (const [file, time] of [
+    ['tone.wav', '0:00 / 0:02'],
+    ['quiet.mp3', '0:00 / 0:03'],
+  ]) {
+    await page.goto(practiceUrl(`${folder.name}/${file}`));
+
+    await expect(playButton(page)).toBeEnabled();
+    await expect(page.getByText(time, { exact: true })).toBeVisible();
+    await expect(seekSlider(page)).toHaveValue('0');
+    expect(await starts()).toBe(0);
+  }
+  // Positive control: the count sees a start.
+  await playButton(page).click();
+  await expect.poll(starts).toBe(1);
+});
+
+test('issue 14 AC8: a track that cannot be opened or is not found has no player', async ({
+  page,
+}, testInfo) => {
+  const folder = trackFolder(testInfo);
+  folder.write('good.wav');
+  folder.write('good.json', sidecar('A', 'major', 96));
+  folder.write('bare.wav');
+  folder.write('broken.wav');
+  folder.write('broken.json', '{ not json');
+  // Positive control: a usable track has all three.
+  await page.goto(practiceUrl(`${folder.name}/good.wav`));
+  await expect(playButton(page)).toBeEnabled();
+  await expect(stopButton(page)).toBeEnabled();
+  await expect(seekSlider(page)).toBeVisible();
+
+  for (const [file, message] of [
+    ['bare.wav', /cannot be opened/],
+    ['broken.wav', /cannot be opened/],
+    ['absent.wav', /could not be found/],
+  ] as const) {
+    await page.goto(practiceUrl(`${folder.name}/${file}`));
+    await expect(page.getByText(message)).toBeVisible();
+    await expectNoPlayer(page);
+  }
 });

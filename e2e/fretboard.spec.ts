@@ -1,6 +1,6 @@
 import { expect, test as base, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { libraryUrl, practiceUrl } from '../src/lib/trackPath';
-import { sidecar, trackFolder } from './trackFixtures';
+import { audioReady, sidecar, trackFolder } from './trackFixtures';
 
 // Every test fails on console errors and uncaught page errors. A test that breaks a request on
 // purpose pushes the messages it expects.
@@ -42,6 +42,7 @@ async function openTrack(page: Page, testInfo: TestInfo) {
   folder.write('blues.json', sidecar('A', 'major', 96));
   await page.goto(practiceUrl(`${folder.name}/blues.mp3`));
   await expect(neck(page)).toBeVisible();
+  await audioReady(page);
 }
 
 /** Draws a fretboard with other props, in the Practice view with no track. Dev server only. */
@@ -222,7 +223,8 @@ async function expectNutInView(page: Page) {
 /** Presses Tab until `target` has focus, as a keyboard user would. */
 async function tabTo(page: Page, target: Locator) {
   await expect(target).toBeVisible();
-  for (let press = 0; press < 10; press += 1) {
+  // The page's stops before the neck: the links, the player, the scale, labels and view.
+  for (let press = 0; press < 15; press += 1) {
     await page.keyboard.press('Tab');
     if (await target.evaluate((element) => element === document.activeElement)) break;
   }
@@ -635,8 +637,11 @@ test('issue 9 AC10: a screen reader meets one named image, which takes no focus'
     await page.setViewportSize({ width, height: 900 });
     await page.reload();
     await expect(neck(page)).toBeVisible();
+    // The player's three stops are there only once its audio is ready.
+    await audioReady(page);
     const stops = new Set<string>();
-    for (let press = 0; press < 8; press += 1) {
+    // Enough presses to pass the neck: with too few, "no stop on the box" would prove nothing.
+    for (let press = 0; press < 15; press += 1) {
       await page.keyboard.press('Tab');
       stops.add(
         await page.evaluate(() => {

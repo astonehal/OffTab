@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { ListedFile, TrackListing } from '../src/lib/library';
-import { readListing } from './trackLibrary';
+import { findAudioFile, readListing } from './trackLibrary';
 
 // Passes through unless a test says otherwise: Windows cannot make a file unreadable with chmod.
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -231,4 +231,90 @@ test('issue 4 AC8: each call reads the disk again', async () => {
   expect(byName((await list()).files)['a.json'].text).toBe('2');
   rmSync(path.join(root, 'a.mp3'));
   expect(names(await list())).toEqual(['a.json']);
+});
+
+test.each(['a.mp3', 'B.WAV', 'c.flac', 'd.ogg', 'e.opus', 'f.m4a', 'g.aac'])(
+  'issue 14 AC1: the audio file %s is found',
+  async (name) => {
+    write(name);
+    write(`Sub/Björk & co/${name}`);
+
+    expect(await findAudioFile(root, name)).toBe(path.join(root, name));
+    expect(await findAudioFile(root, `Sub/Björk & co/${name}`)).toBe(
+      path.join(root, 'Sub', 'Björk & co', name),
+    );
+  },
+);
+
+test.each([
+  '',
+  'Sub',
+  'Sub/',
+  '.',
+  '..',
+  '../secret.mp3',
+  'Sub/../../secret.mp3',
+  'Sub/../a.mp3',
+  '..\\secret.mp3',
+  './a.mp3',
+  '/a.mp3',
+  'Sub//in.mp3',
+  'Sub\\in.mp3',
+  'A.MP3',
+  'sub/in.mp3',
+  'a.mp3 ',
+  'a.mp3.',
+  'a.mp3::$DATA',
+  'a.mp3\0',
+  '.hidden.mp3',
+  '.cache/b.mp3',
+  'a.json',
+  'notes.txt',
+  'nope.mp3',
+  'nope/a.mp3',
+  'a.mp3/a.mp3',
+])('issue 14 AC16: %j names no audio file', async (track) => {
+  writeFileSync(path.join(base, 'secret.mp3'), 'SECRET');
+  write('a.mp3');
+  write('a.json', '{}');
+  write('notes.txt');
+  write('.hidden.mp3');
+  write('.cache/b.mp3');
+  write('Sub/in.mp3');
+
+  expect(await findAudioFile(root, track)).toBeNull();
+  // Positive control: the folder does serve an audio file.
+  expect(await findAudioFile(root, 'a.mp3')).toBe(path.join(root, 'a.mp3'));
+});
+
+test('issue 14 AC16: an absolute path names no audio file', async () => {
+  const secret = path.join(base, 'secret.mp3');
+  writeFileSync(secret, 'SECRET');
+
+  expect(await findAudioFile(root, secret)).toBeNull();
+  expect(await findAudioFile(root, secret.replaceAll('\\', '/'))).toBeNull();
+});
+
+test('issue 14 AC16: links and folders are not audio files', async () => {
+  const outside = path.join(base, 'outside');
+  mkdirSync(outside);
+  writeFileSync(path.join(outside, 'secret.mp3'), 'SECRET');
+  symlinkSync(outside, path.join(root, 'link'), 'junction');
+  symlinkSync(outside, path.join(root, 'linked.mp3'), 'junction');
+  mkdirSync(path.join(root, 'folder.mp3'));
+
+  expect(await findAudioFile(root, 'link/secret.mp3')).toBeNull();
+  expect(await findAudioFile(root, 'linked.mp3')).toBeNull();
+  expect(await findAudioFile(root, 'linked.mp3/secret.mp3')).toBeNull();
+  expect(await findAudioFile(root, 'folder.mp3')).toBeNull();
+});
+
+test('issue 14 AC16: a missing track folder has no audio file', async () => {
+  expect(await findAudioFile(path.join(base, 'gone'), 'a.mp3')).toBeNull();
+});
+
+test('issue 14 AC16: a folder that cannot be read rejects', async () => {
+  vi.mocked(fsPromises.readdir).mockRejectedValue(failure('EACCES'));
+
+  await expect(findAudioFile(root, 'a.mp3')).rejects.toThrow('EACCES');
 });

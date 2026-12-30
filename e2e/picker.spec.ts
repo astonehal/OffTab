@@ -1,6 +1,6 @@
 import { expect, test as base, type Page, type TestInfo } from '@playwright/test';
 import { libraryUrl, practiceUrl } from '../src/lib/trackPath';
-import { sidecar, trackFolder } from './trackFixtures';
+import { audioReady, sidecar, trackFolder } from './trackFixtures';
 
 // Every test fails on console errors and uncaught page errors. A test that breaks a request on
 // purpose pushes the messages it expects.
@@ -144,6 +144,7 @@ async function openTrack(page: Page, testInfo: TestInfo, tonic: string, mode: st
   await page.goto(libraryUrl(folder.name));
   await trackLink(page, 'song').click();
   await expect(neck(page)).toBeVisible();
+  await audioReady(page);
   return folder;
 }
 

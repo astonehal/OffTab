@@ -131,6 +131,7 @@ nav a[aria-current='page'] {
 a:focus-visible,
 button:focus-visible,
 select:focus-visible,
+input[type='range']:focus-visible,
 .fretboard-scroll:focus-visible {
   outline: 3px solid var(--accent-strong);
   outline-offset: 2px;
@@ -398,6 +399,81 @@ a.row:hover {
 
 .panel .track-problem p {
   font-size: 0.9rem;
+}
+
+/* The transport: buttons, then the slider and time, which go below when there is no room. */
+.player {
+  width: 100%;
+  max-width: 36rem;
+  margin-top: 1.25rem;
+}
+
+.player-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem 0.75rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--bg);
+}
+
+.player-button {
+  padding: 0.4rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.player-button:hover {
+  border-color: var(--accent);
+}
+
+/* Wide enough for "Pause", so that nothing moves as the word changes. */
+.player-play {
+  min-width: 6rem;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.player-play:hover {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
+}
+
+/* A dashed edge and muted text, so it does not rely on colour alone. */
+.player-button:disabled {
+  border-style: dashed;
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.player-seek {
+  flex: 1 1 10rem;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.player-seek:disabled {
+  cursor: default;
+}
+
+.panel p.player-time {
+  color: var(--text);
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* A toggle goes on the next line when it does not fit beside what is before it. */

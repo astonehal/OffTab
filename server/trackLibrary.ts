@@ -4,7 +4,7 @@ import path from 'node:path';
 import { MAX_SIDECAR_BYTES } from '../src/data/sidecarLoader.ts';
 import { isAudioName, type ListedFile, type TrackListing } from '../src/lib/library.ts';
 import { sidecarNameFor } from '../src/lib/sidecar.ts';
-import { isSafeSegment } from '../src/lib/trackPath.ts';
+import { isSafeSegment, splitTrackPath } from '../src/lib/trackPath.ts';
 
 const errorCode = (error: unknown) => (error as NodeJS.ErrnoException).code ?? 'unknown error';
 
@@ -91,4 +91,26 @@ export async function readListing(
     if (file) files.push(file);
   }
   return { status: 'ok', root: rootLabel, folder, folders, files };
+}
+
+/**
+ * The path on disk of the audio file that the listing would show as `track`, or null. As with
+ * folders, the name must be exactly what readdir returns, and a link is not a file. Rejects if a
+ * folder cannot be read.
+ */
+export async function findAudioFile(rootDir: string, track: string): Promise<string | null> {
+  const { folder, fileName } = splitTrackPath(track);
+  // A leading "/" would otherwise split into the root folder.
+  if (track.startsWith('/') || !isSafeSegment(fileName) || !isAudioName(fileName)) return null;
+  try {
+    const dir = await findFolder(rootDir, folder);
+    if (dir === null) return null;
+    const entries = await readdir(dir, { withFileTypes: true });
+    const entry = entries.find((candidate) => candidate.name === fileName);
+    return entry?.isFile() ? path.join(dir, entry.name) : null;
+  } catch (error) {
+    // The track folder, or one inside it, has gone.
+    if (errorCode(error) === 'ENOENT') return null;
+    throw error;
+  }
 }

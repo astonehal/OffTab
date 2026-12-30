@@ -1,5 +1,6 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import './app.css';
+import { createPlayer } from './audio/player';
 import { AppLayout } from './components/AppLayout';
 import { LibraryView } from './components/LibraryView';
 import { canonicalQuery, navigate, useLocation } from './components/navigation';
@@ -42,6 +43,8 @@ export function App() {
   const route = matchRoute(pathname);
   useHeadingFocus(`${route}?${canonicalQuery(search)}`);
 
+  // The app's, so that playback goes on while Practice is not shown.
+  const [player] = useState(() => createPlayer());
   const [last, setLast] = useState<LastShown>({ folder: '', track: null });
   // Held here so that it outlives the Practice view. A reload starts again at note names.
   const [labelMode, setLabelMode] = useState<LabelMode>('names');
@@ -65,6 +68,7 @@ export function App() {
     <AppLayout route={route} links={links}>
       {route === 'practice' ? (
         <PracticeView
+          player={player}
           labelMode={labelMode}
           onLabelModeChange={setLabelMode}
           viewMode={viewMode}

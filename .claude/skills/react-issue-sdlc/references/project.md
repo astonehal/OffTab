@@ -36,6 +36,7 @@ record takes, and later get fit and "catchiness" feedback.
 | Scale picker | Standard dropdown in Practice, replacing the "Scale: ..." line; options "C Major" in Diatonic and Idiomatic groups; default Major or Natural minor; choice not saved (browser Back from another site restores the page as left, choice included); no picker without a usable track. Details: `docs/11/requirements.md` | user, 2026-12-29, issue #11 |
 | Label toggle | Two options, "Note names" (default) and "Degrees", a two-part pill like the top navigation, beside the scale picker (its own line in narrow windows); kept across scale and track changes and leaving Practice, back to note names on reload, nothing saved; degrees written with plain `b` and `#`. Details: `docs/12/requirements.md` | user, 2026-12-29, issue #12 |
 | Box view | "Full neck" (default) / "One position" pill beside the label toggle; five CAGED positions for every scale, box from one fret below its anchor, each pitch once, whole boxes only; notes outside faded (35%), not hidden; Lower/Higher buttons stop at the ends, and clicking the neck selects a box; position 1 on scale or track change; full neck on reload; a box that would need a note below the nut is not offered; position buttons below the neck; positions numbered from the root on string 6, with the CAGED letter shown (1 E, 2 D, 3 C, 4 A, 5 G). Details: `docs/13/requirements.md` | user, 2026-12-29, issue #13 |
+| Playback | Basic controls in Practice (play/pause, stop, seek slider, time / duration); keeps playing on Library and Review; reported position within 50 ms; at the end stops at 0:00, no repeat; arrows seek 5 s; a thumb held past the end plays from where it is let go; reload loads stopped at 0:00; no volume control; controls between the Key/Tempo boxes and the scale picker. Details: `docs/14/requirements.md` | user, 2026-12-30, issue #14 |
 
 Record a changed or newly made decision here, with its date and issue, in the commit that approves
 the phase where it was made. A decision made between gates goes in the next commit.
@@ -47,7 +48,8 @@ src/components/   React views and controls
 src/lib/          Pure logic (theory engine, parsers, analysis); no React, no DOM
 src/data/         Schemas, loaders, storage
 src/audio/        Web Audio graph, recorder, worklets
-server/           Node code of the Vite plugin that lists tracks/ (dev and preview servers only)
+server/           Node code of the Vite plugin that lists tracks/ and serves its audio files (dev
+and preview servers only)
 e2e/              Playwright specs
 spikes/           Throwaway research code; never imported by src/
 ```

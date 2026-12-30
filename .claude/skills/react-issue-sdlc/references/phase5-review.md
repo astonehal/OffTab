@@ -5,7 +5,7 @@ clean, then a PR.
 
 ## Procedure
 
-1. Run `verify.sh`, or reuse the last run under the rule in phase 4 step 4, and keep its RESULT
+1. Run `verify.sh`, or reuse a run ("Full check" in `SKILL.md`), and keep its RESULT
    lines.
 2. Launch `react-code-reviewer` with `model: "opus"`: paths to `requirements.md` and
    `design.md`, the diff range `origin/main...HEAD`, the RESULT lines, and "review only, no

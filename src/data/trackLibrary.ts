@@ -3,7 +3,7 @@ import type { SidecarResult } from '../lib/sidecar';
 import { loadSidecar, type SidecarFile } from './sidecarLoader';
 
 export interface Track {
-  /** Relative to the track folder. For later playback issues. */
+  /** Relative to the track folder. */
   path: string;
   fileName: string;
   name: string;
@@ -95,4 +95,12 @@ export async function buildContents(
     folders: [...listing.folders].sort(compareNames),
     tracks: tracks.sort(compareTracks),
   };
+}
+
+/** The bytes of one audio file. Rejects if the request fails. */
+export async function fetchAudio(track: string, signal: AbortSignal): Promise<ArrayBuffer> {
+  const query = new URLSearchParams({ track });
+  const response = await fetch(`/api/audio?${query}`, { cache: 'no-store', signal });
+  if (!response.ok) throw new Error(`The audio request failed with HTTP ${response.status}`);
+  return response.arrayBuffer();
 }

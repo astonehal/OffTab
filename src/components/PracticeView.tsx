@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { Player } from '../audio/player';
 import type { Track } from '../data/trackLibrary';
 import { boxAtFret, positionBoxes, type Box, type ViewMode } from '../lib/boxes';
 import type { LabelMode } from '../lib/fretboardNotes';
@@ -11,14 +12,16 @@ import { PracticeIcon } from './icons';
 import { LabelToggle } from './LabelToggle';
 import { Link } from './Link';
 import { useLocation } from './navigation';
+import { PlayerControls } from './PlayerControls';
 import { PositionControls } from './PositionControls';
 import { ScalePicker } from './ScalePicker';
 import { useTrackListing } from './useTrackListing';
 import { ViewPanel } from './ViewPanel';
 import { ViewToggle } from './ViewToggle';
 
-/** The label and view choices are the app's, so that they are kept while this view is not shown. */
+/** The player and choices are the app's, so that they are kept while this view is not shown. */
 interface ChoiceProps {
+  player: Player;
   labelMode: LabelMode;
   onLabelModeChange: (mode: LabelMode) => void;
   viewMode: ViewMode;
@@ -55,6 +58,22 @@ function LibraryLink() {
 function SelectedTrack({ path, ...choices }: { path: string } & ChoiceProps) {
   const { folder, fileName } = splitTrackPath(path);
   const { listing, retry } = useTrackListing(folder);
+  const track =
+    listing.status === 'ok'
+      ? listing.tracks.find((candidate) => candidate.fileName === fileName)
+      : undefined;
+
+  // The audio to have: undefined while that is not known, null when the track cannot be shown.
+  const wanted = listing.status === 'loading' ? undefined : track?.sidecar.ok ? track.path : null;
+  const { player } = choices;
+  // The listing's name for the track, which the address need not spell: "/song.mp3" is "song.mp3".
+  const listed = folder === '' ? fileName : `${folder}/${fileName}`;
+  // No cleanup: leaving Practice must not stop playback.
+  useEffect(() => {
+    if (wanted) player.load(wanted);
+    // While the listing loads, only another track's audio is dropped.
+    else if (wanted === null || player.getSnapshot().track !== listed) player.unload();
+  }, [player, listed, wanted]);
 
   if (listing.status === 'loading') {
     return (
@@ -85,10 +104,6 @@ function SelectedTrack({ path, ...choices }: { path: string } & ChoiceProps) {
     );
   }
 
-  const track =
-    listing.status === 'ok'
-      ? listing.tracks.find((candidate) => candidate.fileName === fileName)
-      : undefined;
   if (!track) {
     return (
       <>
@@ -100,7 +115,7 @@ function SelectedTrack({ path, ...choices }: { path: string } & ChoiceProps) {
   return <TrackDetails track={track} {...choices} />;
 }
 
-function TrackDetails({ track, ...choices }: { track: Track } & ChoiceProps) {
+function TrackDetails({ track, player, ...choices }: { track: Track } & ChoiceProps) {
   const { sidecar } = track;
 
   if (!sidecar.ok) {
@@ -134,13 +149,18 @@ function TrackDetails({ track, ...choices }: { track: Track } & ChoiceProps) {
           <dd>{formatTempo(sidecar.metadata.tempo)}</dd>
         </div>
       </dl>
+      <PlayerControls
+        key={`player ${track.path}`}
+        player={player}
+        track={track.path}
+        fileName={track.fileName}
+      />
       {offered.ok ? (
         // Keyed by the track, so that another track never starts with this one's choice.
         <ScaleFretboard key={track.path} keyScales={offered.value} {...choices} />
       ) : (
         <Fretboard />
       )}
-      <p className="message">Playback comes later.</p>
     </>
   );
 }
@@ -152,7 +172,7 @@ function ScaleFretboard({
   onLabelModeChange,
   viewMode,
   onViewModeChange,
-}: { keyScales: KeyScales } & ChoiceProps) {
+}: { keyScales: KeyScales } & Omit<ChoiceProps, 'player'>) {
   const [scaleId, setScaleId] = useState(scales[0].scale.id);
   // The chosen box, by its anchor; none is the scale's first. Kept while the full neck shows.
   const [anchor, setAnchor] = useState<number>();
