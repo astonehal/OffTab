@@ -30,6 +30,9 @@ sends to the output. A 60 s ramp file makes each captured sample say which secon
 Added at review round 1: AC4 with a leading slash in the address (unit test, f62e968..c92e5c7 fixes),
 and a download given up before sending starts is not logged (server unit tests).
 
+Added at review round 2: AC15, a press on the slider while loading or after a failed load starts no
+drag (unit and browser tests, f125261).
+
 ### Seen to fail by temporary violation
 
 Each was applied to the app, run on the dev project, then restored. All were caught: autoplay on
@@ -53,7 +56,7 @@ HEAD handling, also covered by the server unit tests (AC16).
 - T5, 2026-12-30, at c0cc0ce: "Looks and sounds good.  Would there be a way to stop the stutter
   when seeking?"
 - T9, 2026-12-30, at b9d6588: "All looking good"
-- The review round 1 fixes (f62e968, 7491329, c92e5c7): not yet tried by the user.
+- The review fixes (f62e968, 7491329, c92e5c7, f125261): not yet tried by the user.
 - The user's own `.m4a`, `.aac`, `.flac`, `.ogg` and `.opus` files: "Not tried".
 
 ## Gaps

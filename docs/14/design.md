@@ -294,7 +294,12 @@ letGo(to: number | null): void;  // a position seeks there; null (no move) stops
 ```
 
 Pause, Stop, another load or unload during a drag ends or overrides the hold, and unmounting
-calls `letGo(null)`.
+calls `letGo(null)`. A press on the slider while the controls are disabled starts no drag, and a
+drag under way is given up if they become disabled (review round 2).
+
+The "Load and unload" effect above changed in review round 1: it compares the player's track with
+`listed`, the path built from `splitTrackPath(path)` as the listing names it, not with the raw
+`path`, so that a leading "/" in the address does not stop playback.
 
 | ID | Task | Type | Depends on | Files | ACs |
 |----|------|------|------------|-------|-----|
@@ -305,7 +310,7 @@ tasks:
   - id: T10
     type: claude-code
     depends_on: [T9]
-    files: [src/audio/player.ts, src/components/PlayerControls.tsx, src/components/PlayerControls.test.tsx, src/components/fakeAudio.ts, e2e/player.spec.ts]
+    files: [src/audio/player.ts, src/components/PlayerControls.tsx, src/components/PlayerControls.test.tsx, e2e/player.spec.ts]
     summary: hold/letGo so that a drag begun while playing plays on from the released position.
 ```
 

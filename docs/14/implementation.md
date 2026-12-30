@@ -16,7 +16,8 @@
 | T10 | claude-code | done | Review round 1: thumb held past the end plays on (design amendment). f62e968 |
 
 Other review round 1 fixes: leading slash in the address keeps playing (7491329); a download given
-up before it starts is not logged as an error (c92e5c7).
+up before it starts is not logged as an error (c92e5c7). Review round 2: a press on the slider
+while it is disabled is ignored (f125261).
 
 ## Blockers encountered
 
