@@ -265,4 +265,11 @@ The default preset reads about 0.45 Hz sharp, which fails the 10 cent limit on l
 setting to hear, the user chose "Switch to cheaper". The engine now uses the library's `cheaper`
 preset; the default is still measured offline, as `signalsmith-default`. No new task or dependency.
 
+## Amendment 2026-12-30: echo count and main-burst position error
+
+With the `cheaper` preset the position test failed, because it counted faint copies of a burst as
+bursts in the wrong place. `measure` now also counts those copies (`--only=echo`) and reports the
+position error for the strongest piece of each burst beside the raw figure (`--only=position` runs
+that test alone). The raw figure and its limit are unchanged.
+
 ## Status: APPROVED
