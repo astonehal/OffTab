@@ -66,12 +66,14 @@ function SelectedTrack({ path, ...choices }: { path: string } & ChoiceProps) {
   // The audio to have: undefined while that is not known, null when the track cannot be shown.
   const wanted = listing.status === 'loading' ? undefined : track?.sidecar.ok ? track.path : null;
   const { player } = choices;
+  // The listing's name for the track, which the address need not spell: "/song.mp3" is "song.mp3".
+  const listed = folder === '' ? fileName : `${folder}/${fileName}`;
   // No cleanup: leaving Practice must not stop playback.
   useEffect(() => {
     if (wanted) player.load(wanted);
     // While the listing loads, only another track's audio is dropped.
-    else if (wanted === null || player.getSnapshot().track !== path) player.unload();
-  }, [player, path, wanted]);
+    else if (wanted === null || player.getSnapshot().track !== listed) player.unload();
+  }, [player, listed, wanted]);
 
   if (listing.status === 'loading') {
     return (

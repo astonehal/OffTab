@@ -1058,3 +1058,21 @@ test.each<[string, TrackListing | null]>([
   expect(context.active).toHaveLength(0);
   expect(player.getSnapshot().track).toBeNull();
 });
+
+test('issue 14 AC4: a track opened with a leading slash is left playing on return', async () => {
+  answer = (folder) => folderOf(folder, song());
+  const view = show('/practice?track=/song.mp3');
+  await playable();
+  fireEvent.click(playerButton('Play')!);
+  view.unmount();
+
+  // Back on Practice, with the listing not yet answered and then answered.
+  answer = null;
+  show('/practice?track=/song.mp3');
+  expect(player.getSnapshot()).toMatchObject({ track: 'song.mp3', state: 'playing' });
+  await act(async () => latest().reply(folderOf('', song())));
+
+  expect(player.getSnapshot().state).toBe('playing');
+  expect(context.active).toHaveLength(1);
+  expect(audioAsked).toEqual(['song.mp3']);
+});
