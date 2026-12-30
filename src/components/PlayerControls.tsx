@@ -44,6 +44,15 @@ export function PlayerControls({
   const drag = useRef<{ to: number | null } | null>(null);
   const [draft, setDraft] = useState<number | null>(null);
 
+  // Leaving during a drag: the release never arrives.
+  useEffect(
+    () => () => {
+      if (drag.current) player.letGo(null);
+      drag.current = null;
+    },
+    [player],
+  );
+
   const duration = ready ? snapshot.duration : 0;
   const shown = ready ? (draft ?? position) : 0;
   const playing = ready && snapshot.state === 'playing';
@@ -55,10 +64,11 @@ export function PlayerControls({
   }
 
   function release() {
-    const to = drag.current?.to;
+    if (!drag.current) return;
+    const { to } = drag.current;
     drag.current = null;
     setDraft(null);
-    if (to != null) player.seek(to);
+    player.letGo(to);
   }
 
   function arrow(event: KeyboardEvent) {
@@ -98,6 +108,7 @@ export function PlayerControls({
             if (event.button !== 0) return;
             drag.current = { to: null };
             setDraft(shown);
+            player.hold();
           }}
           onLostPointerCapture={release}
           onKeyDown={arrow}

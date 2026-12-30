@@ -360,3 +360,135 @@ test('issue 14 AC15: arrows do nothing during a drag', async () => {
   key('ArrowRight');
   expect(offsets().at(-1)).toBeCloseTo(95, 1);
 });
+
+/** The audio runs out: the clock passes the end and the source says so. */
+function runOut() {
+  pass(201);
+  act(() => context.sources.at(-1)?.onended?.());
+}
+
+/** Playing, the thumb pressed and moved back to `to`, held until the sound has ended. */
+async function holdPastEnd(to: number | null) {
+  const view = await show();
+  press('Play');
+  pass(190);
+  pressPointer();
+  if (to !== null) seek(to);
+  runOut();
+  return view;
+}
+
+const expectStoppedAtStart = () => {
+  expect(context.active).toHaveLength(0);
+  expect(readout('0:00 / 3:20')).not.toBeNull();
+  expect(button('Play')).not.toBeNull();
+};
+
+test('issue 14 AC15: held past the end, the release plays on from the released position', async () => {
+  await holdPastEnd(60);
+  // Still held: the button does not change under the pointer.
+  expect(button('Pause')).not.toBeNull();
+  expect(slider().value).toBe('60');
+
+  releasePointer();
+
+  expect(context.active.map((source) => source.offset)).toEqual([60]);
+  expect(button('Pause')).not.toBeNull();
+  // The next end is an ordinary one.
+  runOut();
+  expectStoppedAtStart();
+});
+
+test('issue 14 AC11: held past the end and released at the very end, it stops at 0:00', async () => {
+  await holdPastEnd(200);
+  expect(button('Pause')).not.toBeNull();
+
+  releasePointer();
+
+  expectStoppedAtStart();
+  expect(offsets()).toEqual([0]);
+});
+
+test('issue 14 AC11: held past the end without a move, the release is an ordinary end', async () => {
+  await holdPastEnd(null);
+  expect(button('Pause')).not.toBeNull();
+
+  releasePointer();
+
+  expectStoppedAtStart();
+  expect(offsets()).toEqual([0]);
+});
+
+test.each(['stopped', 'paused'])(
+  'issue 14 AC15: a drag that began %s stays silent on release',
+  async (state) => {
+    await show();
+    if (state === 'paused') {
+      press('Play');
+      pass(10);
+      press('Pause');
+    }
+    pressPointer();
+    seek(60);
+    pass(201);
+
+    releasePointer();
+
+    expect(context.active).toHaveLength(0);
+    expect(readout('1:00 / 3:20')).not.toBeNull();
+    expect(button('Play')).not.toBeNull();
+  },
+);
+
+test.each(['Pause', 'Stop'])(
+  'issue 14 AC15: %s pressed by keyboard while held after the end keeps the release silent',
+  async (name) => {
+    await holdPastEnd(60);
+
+    press(name);
+    expect(button('Play')).not.toBeNull();
+    releasePointer();
+
+    expect(context.active).toHaveLength(0);
+    expect(offsets()).toEqual([0]);
+    expect(readout('1:00 / 3:20')).not.toBeNull();
+  },
+);
+
+test.each(['another track is loaded', 'the track is unloaded'])(
+  'issue 14 AC15: when %s during a held drag, the release plays nothing',
+  async (what) => {
+    await holdPastEnd(60);
+
+    act(() => (what === 'the track is unloaded' ? player.unload() : player.load('other.mp3')));
+    await settle();
+    releasePointer();
+
+    expect(context.active).toHaveLength(0);
+    expect(offsets()).toEqual([0]);
+    expect(player.getSnapshot().state).toBe('stopped');
+  },
+);
+
+test('issue 14 AC11: leaving during a drag held past the end leaves the track stopped at 0:00', async () => {
+  const view = await holdPastEnd(60);
+
+  view.unmount();
+
+  expect(player.getSnapshot().state).toBe('stopped');
+  expect(player.getPosition()).toBe(0);
+  expect(offsets()).toEqual([0]);
+});
+
+test('issue 14 AC11: a drag left unfinished on leaving does not keep a later end from stopping', async () => {
+  const view = await show();
+  press('Play');
+  pressPointer();
+  seek(60);
+
+  view.unmount();
+  expect(context.active).toHaveLength(1);
+  runOut();
+
+  expect(player.getSnapshot().state).toBe('stopped');
+});

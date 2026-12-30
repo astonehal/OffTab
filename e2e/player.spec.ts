@@ -756,6 +756,41 @@ for (const [what, message] of [
 
 // AC11 --------------------------------------------------------------------------------------------
 
+test('issue 14 AC15: a thumb held until the audio runs out plays on from where it is let go', async ({
+  page,
+}, testInfo) => {
+  const folder = rampTrack(testInfo, 'ramp.wav', 3);
+  await watchAudio(page);
+  await open(page, folder);
+  await button(page, 'Play').click();
+  await expect.poll(() => value(page)).toBeGreaterThan(0.2);
+
+  const box = (await slider(page).boundingBox())!;
+  const middle = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 0.6, middle);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.3, middle, { steps: 4 });
+  const held = await value(page);
+  expect(held).toBeGreaterThan(0.6);
+  expect(held).toBeLessThan(1.2);
+  // Held until the sound has ended.
+  await expect.poll(async () => (await counts(page)).active, { timeout: 6000 }).toBe(0);
+  await expect(button(page, 'Pause')).toBeVisible();
+  await expect(slider(page)).toHaveValue(String(held));
+  const heard = audible(await audioLog(page), 3).length;
+
+  await page.mouse.up();
+
+  await expect.poll(async () => (await counts(page)).starts).toBe(2);
+  expect(lastStart(await audioLog(page)).offset).toBe(held);
+  await expect.poll(async () => audible(await audioLog(page), 3).length).toBeGreaterThan(heard);
+  expect(Math.abs(audible(await audioLog(page), 3)[heard][1] - held)).toBeLessThan(0.05);
+  // Then it ends as any playback does.
+  await expect(button(page, 'Play')).toBeVisible({ timeout: 6000 });
+  await expect(time(page)).toHaveText('0:00 / 0:03');
+  await expectSilentAt(page, 0);
+});
+
 test('issue 14 AC11: at the end it stops at 0:00, shows Play and does not repeat', async ({
   page,
 }, testInfo) => {

@@ -20,6 +20,10 @@ export interface Player {
   pause(): void;
   stop(): void;
   seek(seconds: number): void;
+  /** While held, an end reached leaves the track playing, silent, until `letGo`. */
+  hold(): void;
+  /** Ends a hold, seeking to `to`; with null, an end reached meanwhile stops as usual. */
+  letGo(to: number | null): void;
 }
 
 /** How far ahead of the clock a start is scheduled, so that it is not already past. */
@@ -42,6 +46,7 @@ export function createPlayer(
   let source: AudioBufferSourceNode | null = null;
   let loading: AbortController | null = null;
   let transport = STOPPED;
+  let held = false;
   let snapshot: PlayerSnapshot = { track: null, audio: 'idle', state: 'stopped', duration: 0 };
 
   function emit(track = snapshot.track, audio = snapshot.audio) {
@@ -69,6 +74,7 @@ export function createPlayer(
       // An end that was already queued when its source was replaced.
       if (node !== source) return;
       release();
+      if (held) return;
       transport = STOPPED;
       emit();
     };
@@ -83,6 +89,7 @@ export function createPlayer(
     loading = null;
     buffer = null;
     transport = STOPPED;
+    held = false;
   }
 
   /** An aborted load changes nothing: a newer load or an unload has taken over. */
@@ -107,6 +114,26 @@ export function createPlayer(
     if (signal.aborted) return;
     buffer = decoded;
     emit(track, 'ready');
+  }
+
+  function stop() {
+    if (!ready()) return;
+    release();
+    transport = STOPPED;
+    emit();
+  }
+
+  function seek(seconds: number) {
+    const playable = ready();
+    if (!playable || !Number.isFinite(seconds)) return;
+    const playing = transport.state === 'playing';
+    const when = playable.context.currentTime + LEAD_SECONDS;
+    transport = seekTo(transport, seconds, when, playable.buffer.duration);
+    if (playing) {
+      release();
+      if (transport.state === 'playing') startSource(playable.context, playable.buffer);
+    }
+    emit();
   }
 
   return {
@@ -155,23 +182,16 @@ export function createPlayer(
       if (transport.state !== 'playing') release();
       emit();
     },
-    stop() {
-      if (!ready()) return;
-      release();
-      transport = STOPPED;
-      emit();
+    stop,
+    seek,
+    hold() {
+      held = true;
     },
-    seek(seconds) {
-      const playable = ready();
-      if (!playable || !Number.isFinite(seconds)) return;
-      const playing = transport.state === 'playing';
-      const when = playable.context.currentTime + LEAD_SECONDS;
-      transport = seekTo(transport, seconds, when, playable.buffer.duration);
-      if (playing) {
-        release();
-        if (transport.state === 'playing') startSource(playable.context, playable.buffer);
-      }
-      emit();
+    letGo(to) {
+      held = false;
+      if (to !== null) seek(to);
+      // Playing with no source: the end came during the hold.
+      else if (transport.state === 'playing' && !source) stop();
     },
   };
 }
