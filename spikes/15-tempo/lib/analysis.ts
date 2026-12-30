@@ -103,6 +103,7 @@ export function gaps(
 export interface Marker {
   time: number; // energy centre, seconds into the samples
   index: number; // 0 to 15, from the frequency
+  energy: number; // of the whole piece
 }
 
 /** Power at one frequency. */
@@ -151,9 +152,37 @@ export function findMarkers(
     const time = (from + weighted / sum) / sampleRate;
     const scale = scaleAt(time);
     const power = MARKER_HZ.map((hz) => goertzel(burst, sampleRate, hz * scale));
-    found.push({ time, index: power.indexOf(Math.max(...power)) });
+    found.push({ time, index: power.indexOf(Math.max(...power)), energy: sum });
   }
   return found;
+}
+
+/**
+ * A burst may come out as a strong piece with fainter copies around it. Splits the found pieces into
+ * the strongest of each burst and the rest, each of those with its offset and energy against it.
+ */
+export function splitCopies(found: Marker[]) {
+  const bursts: Marker[][] = [];
+  for (const piece of found) {
+    const last = bursts.at(-1)?.at(-1);
+    if (last && last.index === piece.index && piece.time - last.time < 0.2) {
+      bursts.at(-1)!.push(piece);
+    } else bursts.push([piece]);
+  }
+  const main: Marker[] = [];
+  const copies: { offset: number; energy: number }[] = [];
+  for (const burst of bursts) {
+    const strongest = burst.reduce((a, b) => (b.energy > a.energy ? b : a));
+    main.push(strongest);
+    for (const piece of burst) {
+      if (piece === strongest) continue;
+      copies.push({
+        offset: piece.time - strongest.time,
+        energy: piece.energy / strongest.energy,
+      });
+    }
+  }
+  return { main, copies };
 }
 
 /** The original time of the marker with this index that is nearest to `position`. */

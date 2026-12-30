@@ -25,6 +25,9 @@ All test audio is generated in the browser. The command prints markdown tables a
 | `-- --only=pitch` | pitch, duration, fixed delay                          | 4 minutes   |
 | `-- --only=live`  | latency, position error, dropouts, the minified build | 16 minutes  |
 
+`-- --only=echo` (silent, about a minute) counts fainter copies of each burst, and `-- --only=position`
+(a few minutes, opens a browser window) runs the position test alone.
+
 The live runs open a browser window and play faint test tones on the real output device. Leave the
 machine idle while they run.
 

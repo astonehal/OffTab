@@ -9,7 +9,15 @@ import {
   soundTouchGraph,
 } from '../engines/soundtouch.ts';
 import type { EngineId, TempoEngine } from '../engines/types.ts';
-import { findMarkers, median, onsetIndex, pitch, rms, unwrap } from '../lib/analysis.ts';
+import {
+  findMarkers,
+  median,
+  onsetIndex,
+  pitch,
+  rms,
+  unwrap,
+  splitCopies,
+} from '../lib/analysis.ts';
 import {
   drumsAndChords,
   encodeWav,
@@ -178,6 +186,19 @@ async function durationOf(id: Id, rate: number, judgedAt = rate) {
   return { percent: ((span - wanted) / wanted) * 100, found: found.length, expected };
 }
 
+/** Fainter copies of the bursts in 20 s of markers: how many, how far off and how strong. */
+async function copiesOf(id: Offline, rate: number) {
+  const { samples } = await render(id, markers(20), rate);
+  const found = findMarkers(samples, SAMPLE_RATE, id === 'plain' ? () => rate : undefined);
+  const { main, copies } = splitCopies(found);
+  return {
+    bursts: main.length,
+    copies: copies.length,
+    offset: Math.max(0, ...copies.map((c) => Math.abs(c.offset))),
+    energy: Math.max(0, ...copies.map((c) => c.energy)),
+  };
+}
+
 /** How far the output lags the ideal timing, offline: median over the markers, and the onset. */
 async function delayOf(id: Offline, rate: number) {
   const { samples, start } = await render(id, markers(20), rate);
@@ -204,7 +225,7 @@ async function loadOf(id: EngineId) {
   return seconds;
 }
 
-export const spike = { cpu, pitchOf, durationOf, delayOf, loadOf, ...live };
+export const spike = { cpu, pitchOf, durationOf, copiesOf, delayOf, loadOf, ...live };
 
 declare global {
   interface Window {

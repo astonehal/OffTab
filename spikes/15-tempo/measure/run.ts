@@ -17,7 +17,7 @@ const RATES = [0.5, 0.75, 1, 1.2];
 const TONES = [82.4, 440, 1318.5];
 
 const { values } = parseArgs({ options: { only: { type: 'string' } } });
-const sections = ['cpu', 'pitch', 'live'] as const;
+const sections = ['cpu', 'pitch', 'echo', 'live', 'position'] as const;
 if (values.only && !sections.includes(values.only as (typeof sections)[number])) {
   throw new Error(`--only takes ${sections.join(', ')}`);
 }
@@ -163,7 +163,73 @@ async function measurePitch(page: Page) {
   return { pitch, duration, delay };
 }
 
+async function measureCopies(page: Page) {
+  const results = [];
+  const rows: string[][] = [];
+  for (const id of ['plain', 'signalsmith', 'signalsmith-default', 'soundtouch'] as const) {
+    const cells: string[] = [id];
+    for (const rate of RATES) {
+      const r = await page.evaluate(([i, x]) => window.spike.copiesOf(i, x), [id, rate] as const);
+      results.push({ id, rate, ...r });
+      cells.push(
+        r.copies
+          ? `${r.copies} in ${r.bursts}, up to ${fixed(r.offset * 1000, 0)} ms away, ${fixed(r.energy * 100, 0)}% energy`
+          : 'none',
+      );
+    }
+    rows.push(cells);
+  }
+  table(
+    'Echoes: fainter copies of the tone bursts in the output (energy against the main burst)',
+    ['Engine', ...RATES.map(percent)],
+    rows,
+  );
+  return results;
+}
+
 const LIVE = ['signalsmith', 'soundtouch', 'element'] as const;
+
+/** The 20-change script for each engine, with a control that must fail. */
+async function measurePosition(page: Page) {
+  const position = [];
+  const positionRows: string[][] = [];
+  for (const [label, id, bias] of [
+    ['control: plain', 'plain', 0],
+    ['control: plain, report biased +60 ms', 'plain', 0.06],
+    ['signalsmith', 'signalsmith', 0],
+    ['soundtouch', 'soundtouch', 0],
+    ['element', 'element', 0],
+  ] as const) {
+    const r = await page.evaluate(([i, b]) => window.spike.positionError(i, b), [
+      id,
+      bias,
+    ] as const);
+    position.push({ label, id, bias, ...r });
+    positionRows.push([
+      label,
+      fixed(r.largest, 0),
+      fixed(r.median, 0),
+      `${r.over50}/${r.markers}`,
+      r.largest <= 50 ? 'pass' : 'FAIL',
+      fixed(r.mainLargest, 0),
+      `${r.mainOver50}/${r.mainMarkers}`,
+    ]);
+  }
+  table(
+    'Position error over 20 tempo changes with pause and seek, ms (limit 50, excluding 200 ms after each command)',
+    [
+      'Engine',
+      'Largest',
+      'Median',
+      'Markers over 50 ms',
+      'Verdict',
+      'Largest, main bursts',
+      'Over 50 ms, main bursts',
+    ],
+    positionRows,
+  );
+  return position;
+}
 
 async function measureLive(browser: Browser, page: Page) {
   const all = ['plain', ...LIVE] as const;
@@ -215,33 +281,7 @@ async function measureLive(browser: Browser, page: Page) {
     changeRows,
   );
 
-  const position = [];
-  const positionRows: string[][] = [];
-  for (const [label, id, bias] of [
-    ['control: plain', 'plain', 0],
-    ['control: plain, report biased +60 ms', 'plain', 0.06],
-    ['signalsmith', 'signalsmith', 0],
-    ['soundtouch', 'soundtouch', 0],
-    ['element', 'element', 0],
-  ] as const) {
-    const r = await page.evaluate(([i, b]) => window.spike.positionError(i, b), [
-      id,
-      bias,
-    ] as const);
-    position.push({ label, id, bias, ...r });
-    positionRows.push([
-      label,
-      fixed(r.largest, 0),
-      fixed(r.median, 0),
-      `${r.over50}/${r.markers}`,
-      r.largest <= 50 ? 'pass' : 'FAIL',
-    ]);
-  }
-  table(
-    'Position error over 20 tempo changes with pause and seek, ms (limit 50, excluding 200 ms after each command)',
-    ['Engine', 'Largest', 'Median', 'Markers over 50 ms', 'Verdict'],
-    positionRows,
-  );
+  const position = await measurePosition(page);
 
   const cdp = await browser.newBrowserCDPSession();
   const cpuTimes = async () => {
@@ -371,6 +411,15 @@ try {
   const page = await openPage(browser, url);
   if (wanted('cpu')) save('cpu', await measureCpu(page));
   if (wanted('pitch')) save('pitch', await measurePitch(page));
+  if (wanted('echo')) save('echo', await measureCopies(page));
+  if (values.only === 'position') {
+    const headed = await chromium.launch({ headless: false, args: autoplay });
+    try {
+      save('position', await measurePosition(await openPage(headed, url)));
+    } finally {
+      await headed.close();
+    }
+  }
   if (wanted('live')) {
     // Headed, so that audio goes to the real output device.
     const headed = await chromium.launch({ headless: false, args: autoplay });

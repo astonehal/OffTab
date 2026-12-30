@@ -12,6 +12,7 @@ import {
   onsetIndex,
   originalNear,
   unwrap,
+  splitCopies,
 } from '../lib/analysis.ts';
 import { STEPS, STEP_SECONDS } from '../lib/changes.ts';
 import { markers, SAMPLE_RATE, sine } from '../lib/signals.ts';
@@ -178,15 +179,20 @@ export async function positionError(id: LiveId, bias = 0) {
   const scale =
     id === 'plain' ? (t: number) => rates.findLast(([at]) => at <= from + t)?.[1] ?? 1 : undefined;
   const errors: number[] = [];
+  const mainErrors: number[] = [];
   let next = 1;
-  for (const marker of findMarkers(samples, SAMPLE_RATE, scale)) {
+  const found = findMarkers(samples, SAMPLE_RATE, scale);
+  const main = new Set(splitCopies(found).main);
+  for (const marker of found) {
     const time = from + marker.time;
     if (commands.some((c) => time >= c - BEFORE && time <= c + SETTLING)) continue;
     while (next < reports.length - 1 && reports[next][0] < time) next++;
     const [t0, p0] = reports[next - 1];
     const [t1, p1] = reports[next];
     const position = t1 > t0 ? p0 + ((time - t0) / (t1 - t0)) * (p1 - p0) : p1;
-    errors.push((position - originalNear(marker.index, position)) * 1000);
+    const error = (position - originalNear(marker.index, position)) * 1000;
+    errors.push(error);
+    if (main.has(marker)) mainErrors.push(Math.abs(error));
   }
   const magnitudes = errors.map(Math.abs);
   return {
@@ -194,6 +200,10 @@ export async function positionError(id: LiveId, bias = 0) {
     median: median(magnitudes),
     over50: magnitudes.filter((e) => e > 50).length,
     markers: errors.length,
+    // The same, leaving out the fainter copies of a burst.
+    mainLargest: mainErrors.length ? Math.max(...mainErrors) : NaN,
+    mainOver50: mainErrors.filter((e) => e > 50).length,
+    mainMarkers: mainErrors.length,
   };
 }
 
