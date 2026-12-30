@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { App } from './App';
+import { FakeContext } from './components/fakeAudio';
 import { navigate } from './components/navigation';
 
 beforeEach(() => {
@@ -569,4 +570,98 @@ test('issue 13 AC11: the app started again is back on the full neck', async () =
 
   expect(await isChecked('Full neck')).toBe(true);
   expect(screen.queryByRole('button', { name: /position/ })).toBeNull();
+});
+
+/** One track, t.mp3, on the server, and a fake for Web Audio. Returns the contexts made. */
+function stubPlayback() {
+  const contexts: FakeContext[] = [];
+  vi.stubGlobal(
+    'AudioContext',
+    class extends FakeContext {
+      constructor() {
+        super();
+        contexts.push(this);
+      }
+    },
+  );
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url.startsWith('/api/audio')) return new Response(new ArrayBuffer(8));
+    return Response.json({
+      status: 'ok',
+      root: 'tracks',
+      folder: new URL(url, 'http://localhost').searchParams.get('folder') ?? '',
+      folders: [],
+      files: [
+        { name: 't.mp3', size: 1 },
+        {
+          name: 't.json',
+          size: 1,
+          text: JSON.stringify({ version: 1, key: { tonic: 'A', mode: 'major' }, tempo: 90 }),
+        },
+      ],
+    });
+  });
+  return contexts;
+}
+
+const control = (name: string) => screen.queryByRole<HTMLButtonElement>('button', { name });
+const playable = () => waitFor(() => expect(control('Play')?.disabled).toBe(false));
+const goBack = async () => {
+  act(() => history.back());
+  await waitFor(() => expect(location.pathname).not.toBe('/review'));
+};
+
+test('issue 14 AC4: a playing track goes on through Library, Review and Back and Forward', async () => {
+  const consoleError = vi.spyOn(console, 'error');
+  const contexts = stubPlayback();
+  renderAt('/practice?track=t.mp3');
+  await playable();
+  fireEvent.click(control('Play')!);
+  const [context] = contexts;
+  const source = context?.active[0];
+
+  fireEvent.click(navLink('Library'));
+  await screen.findByText('90 BPM');
+  fireEvent.click(navLink('Review'));
+  await goBack();
+  act(() => history.forward());
+  await waitFor(() => expect(location.pathname).toBe('/review'));
+  context!.currentTime = 65.5;
+  fireEvent.click(navLink('Practice'));
+  await waitFor(() => expect(control('Pause')?.disabled).toBe(false));
+
+  expect(screen.queryByText('1:05 / 3:20')).not.toBeNull();
+  expect(context?.active).toEqual([source]);
+  expect(context?.sources).toHaveLength(1);
+
+  // A paused track keeps its position.
+  fireEvent.click(control('Pause')!);
+  fireEvent.click(navLink('Review'));
+  context!.currentTime = 100;
+  fireEvent.click(navLink('Practice'));
+  await playable();
+  expect(screen.queryByText('1:05 / 3:20')).not.toBeNull();
+  expect(context?.active).toHaveLength(0);
+
+  fireEvent.click(control('Play')!);
+  fireEvent.change(screen.getByRole('slider', { name: 'Seek' }), { target: { value: '10' } });
+  expect(context?.active.map((node) => node.offset)).toEqual([10]);
+  expect(contexts).toHaveLength(1);
+  expect(consoleError).not.toHaveBeenCalled();
+});
+
+test('issue 14 AC12: after a reload the same track is loaded, stopped at 0:00', async () => {
+  const contexts = stubPlayback();
+  const first = renderAt('/practice?track=t.mp3');
+  await playable();
+  fireEvent.click(control('Play')!);
+  expect(control('Pause')).not.toBeNull();
+  first.unmount();
+
+  // The address stays; the app, and with it the player, starts again.
+  renderApp();
+  await playable();
+
+  expect(screen.queryByText('0:00 / 3:20')).not.toBeNull();
+  expect(contexts.at(-1)?.sources).toHaveLength(0);
 });

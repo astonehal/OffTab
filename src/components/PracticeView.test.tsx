@@ -1,11 +1,13 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { StrictMode, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { createPlayer, type Player } from '../audio/player';
 import { positionBoxes, type ViewMode } from '../lib/boxes';
 import type { LabelMode } from '../lib/fretboardNotes';
 import type { ListedFile, TrackListing } from '../lib/library';
 import { parseNote } from '../lib/theory/note';
 import { findScale } from '../lib/theory/scale';
+import { FakeContext } from './fakeAudio';
 import { PositionControls } from './PositionControls';
 import { PracticeView } from './PracticeView';
 
@@ -19,12 +21,24 @@ interface Request {
 let requests: Request[];
 let answer: ((folder: string) => TrackListing) | null;
 let consoleError: ReturnType<typeof vi.spyOn>;
+let context: FakeContext;
+let player: Player;
+let audioAsked: string[];
 
 beforeEach(() => {
   history.replaceState(null, '', '/practice');
   requests = [];
   answer = null;
   consoleError = vi.spyOn(console, 'error');
+  context = new FakeContext();
+  audioAsked = [];
+  player = createPlayer({
+    createContext: () => context as unknown as AudioContext,
+    fetchAudio: async (track) => {
+      audioAsked.push(track);
+      return new ArrayBuffer(8);
+    },
+  });
   vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
     const folder = new URL(url, 'http://localhost').searchParams.get('folder') ?? '';
     return new Promise<Response>((resolve, reject) => {
@@ -77,6 +91,7 @@ function Practice() {
   const [viewMode, setViewMode] = useState<ViewMode>('full');
   return (
     <PracticeView
+      player={player}
       labelMode={labelMode}
       onLabelModeChange={setLabelMode}
       viewMode={viewMode}
@@ -128,7 +143,7 @@ test.each([
     'F# minor',
   ],
 ])(
-  'issue 4 AC3: %s shows its name, key, tempo and the playback note',
+  'issue 4 AC3: %s shows its name, key, tempo and the player',
   async (path, folder, fileName, value, name, key) => {
     answer = (asked) =>
       folderOf(asked, [
@@ -144,7 +159,8 @@ test.each([
     expect(screen.queryByRole('heading', { level: 3, name })).not.toBeNull();
     expect(screen.queryByText(key)).not.toBeNull();
     expect(screen.queryByText(`${value.tempo} BPM`)).not.toBeNull();
-    expect(screen.queryByText(/Playback comes later/)).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Play' })).not.toBeNull();
+    expect(screen.queryByText(/Playback comes later/)).toBeNull();
     expect(screen.queryByText('200 BPM')).toBeNull();
   },
 );
@@ -797,6 +813,8 @@ test('issue 13 AC9: another track starts at position 1, still in box mode', asyn
     dispatchEvent(new PopStateEvent('popstate'));
   });
 
+  // The other track's audio has a status of its own while it loads.
+  await waitFor(() => expect(screen.queryByText('Loading the audio...')).toBeNull());
   expect(option('One position').checked).toBe(true);
   expect(positionText()).toMatch(/^Position 1 \(E shape\),/);
 });
@@ -934,4 +952,107 @@ test('issue 13 AC23: the status and the neck name give the shape of the position
     expect(neck().endsWith(`root A. ${text}`)).toBe(true);
     fireEvent.click(step('Higher position'));
   }
+});
+
+const song = (value: object = meta('A', 'major', 96)) => [
+  audio('song.mp3'),
+  sidecar('song.json', value),
+];
+const playerButton = (name: string) => screen.queryByRole<HTMLButtonElement>('button', { name });
+
+async function playable() {
+  await waitFor(() => expect(playerButton('Play')?.disabled).toBe(false));
+}
+
+/** Opens song.mp3 and starts it. */
+async function playSong() {
+  answer = (folder) => folderOf(folder, song());
+  const view = show('/practice?track=song.mp3');
+  await playable();
+  fireEvent.click(playerButton('Play')!);
+  expect(context.active).toHaveLength(1);
+  return view;
+}
+
+test('issue 14 AC1: opening a track loads it, between its facts and the scale picker', async () => {
+  answer = (folder) => folderOf(folder, song());
+  show('/practice?track=song.mp3');
+  await playable();
+
+  expect(audioAsked).toEqual(['song.mp3']);
+  expect(screen.queryByText('0:00 / 3:20')).not.toBeNull();
+  expect(context.sources).toHaveLength(0);
+  const play = playerButton('Play')!;
+  const follows = Node.DOCUMENT_POSITION_FOLLOWING;
+  expect(screen.getByText('96 BPM').compareDocumentPosition(play) & follows).toBe(follows);
+  const picker = screen.getByRole('combobox', { name: 'Scale' });
+  expect(play.compareDocumentPosition(picker) & follows).toBe(follows);
+});
+
+test.each<[string, ListedFile[]]>([
+  ['an invalid sidecar', [audio('song.mp3'), sidecar('song.json', {})]],
+  ['no sidecar', [audio('song.mp3')]],
+  ['no file', []],
+])('issue 14 AC8: a track with %s has no player controls', async (_, files) => {
+  answer = (folder) => folderOf(folder, files);
+  show('/practice?track=song.mp3');
+  await settled();
+
+  expect(screen.queryByRole('slider')).toBeNull();
+  expect(screen.queryByRole('button', { name: /^(Play|Pause|Stop)$/ })).toBeNull();
+  expect(audioAsked).toEqual([]);
+});
+
+test('issue 14 AC9: opening another track stops the old one and loads the new one at 0:00', async () => {
+  await playSong();
+  answer = null;
+
+  act(() => {
+    history.pushState(null, '', '/practice?track=b/next.mp3');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+
+  // Stopped as soon as it is opened, while its folder is still being listed.
+  expect(loading()).not.toBeNull();
+  expect(context.active).toHaveLength(0);
+  await act(async () =>
+    latest().reply(
+      folderOf('b', [audio('next.mp3'), sidecar('next.json', meta('C', 'major', 80))]),
+    ),
+  );
+  await playable();
+  expect(audioAsked).toEqual(['song.mp3', 'b/next.mp3']);
+  expect(screen.queryByText('0:00 / 3:20')).not.toBeNull();
+  expect(context.active).toHaveLength(0);
+});
+
+test('issue 14 AC4: returning to a track that is still there leaves it playing', async () => {
+  const view = await playSong();
+  view.unmount();
+  context.currentTime = 30;
+
+  show('/practice?track=song.mp3');
+  await settled();
+
+  expect(context.sources).toHaveLength(1);
+  expect(context.active).toHaveLength(1);
+  expect(playerButton('Pause')).not.toBeNull();
+  expect(screen.queryByText('0:29 / 3:20')).not.toBeNull();
+});
+
+test.each<[string, TrackListing | null]>([
+  ['removed', folderOf('', [])],
+  ['given an invalid sidecar', folderOf('', song({}))],
+  ['in a folder that cannot be listed', null],
+])('issue 14 AC10: a playing track since %s stops on return', async (_, listing) => {
+  const view = await playSong();
+  view.unmount();
+  answer = listing && (() => listing);
+
+  show('/practice?track=song.mp3');
+  if (!listing) await act(async () => latest().fail());
+  await settled();
+
+  expect(context.active).toHaveLength(0);
+  expect(player.getSnapshot().track).toBeNull();
 });

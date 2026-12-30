@@ -1,0 +1,240 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { StrictMode } from 'react';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { createPlayer, type Player } from '../audio/player';
+import { FakeContext } from './fakeAudio';
+import { PlayerControls } from './PlayerControls';
+
+let context: FakeContext;
+let fetchAudio: ReturnType<typeof vi.fn<(track: string) => Promise<ArrayBuffer>>>;
+let player: Player;
+let listeners: number;
+let consoleError: ReturnType<typeof vi.spyOn>;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  consoleError = vi.spyOn(console, 'error');
+  context = new FakeContext();
+  fetchAudio = vi.fn(async () => new ArrayBuffer(8));
+  const real = createPlayer({
+    createContext: () => context as unknown as AudioContext,
+    fetchAudio,
+  });
+  listeners = 0;
+  player = {
+    ...real,
+    subscribe(listener) {
+      listeners += 1;
+      const unsubscribe = real.subscribe(listener);
+      return () => {
+        listeners -= 1;
+        unsubscribe();
+      };
+    },
+  };
+});
+
+afterEach(() => {
+  expect(consoleError).not.toHaveBeenCalled();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+/** Lets the fetch and the decode finish. */
+const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+
+/** Inside a section with a heading, as the view panel is. */
+function Controls() {
+  return (
+    <section>
+      <h2 tabIndex={-1}>Practice</h2>
+      <PlayerControls player={player} track="a/song.mp3" fileName="song.mp3" />
+    </section>
+  );
+}
+
+async function show(load = true) {
+  if (load) player.load('a/song.mp3');
+  const view = render(<Controls />, { wrapper: StrictMode });
+  await settle();
+  return view;
+}
+
+const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+const slider = () => screen.getByRole<HTMLInputElement>('slider', { name: 'Seek' });
+const readout = (text: string) => screen.queryByText(text);
+const press = (name: string) => fireEvent.click(button(name));
+const seek = (seconds: number) =>
+  fireEvent.change(slider(), { target: { value: String(seconds) } });
+
+/** Moves the audio clock and the page's timers together. */
+function pass(seconds: number) {
+  context.currentTime += seconds;
+  act(() => void vi.advanceTimersByTime(seconds * 1000));
+}
+
+test('issue 14 AC1: a loaded track shows 0:00 and its duration, and is silent', async () => {
+  await show();
+
+  expect(readout('0:00 / 3:20')).not.toBeNull();
+  expect(slider().value).toBe('0');
+  expect(button('Play').disabled).toBe(false);
+  expect(context.sources).toHaveLength(0);
+});
+
+test('issue 14 AC2: Play starts from the position, Pause holds it and Stop returns to 0:00', async () => {
+  await show();
+  seek(30);
+
+  press('Play');
+  expect(context.active.map((source) => source.offset)).toEqual([30]);
+  pass(10);
+  press('Pause');
+  expect(context.active).toHaveLength(0);
+  pass(5);
+  // 10 s of clock, less the 20 ms the start was scheduled ahead: 39.98 s.
+  expect(readout('0:39 / 3:20')).not.toBeNull();
+  press('Play');
+  expect(context.active[0]?.offset).toBeCloseTo(39.98, 2);
+  press('Stop');
+
+  expect(context.active).toHaveLength(0);
+  expect(readout('0:00 / 3:20')).not.toBeNull();
+  expect(slider().value).toBe('0');
+  expect(button('Play')).not.toBeNull();
+});
+
+test('issue 14 AC2: moving the slider continues from there while playing, and is silent otherwise', async () => {
+  await show();
+
+  seek(65);
+  expect(readout('1:05 / 3:20')).not.toBeNull();
+  expect(context.sources).toHaveLength(0);
+
+  press('Play');
+  seek(120);
+
+  expect(context.active.map((source) => source.offset)).toEqual([120]);
+  expect(readout('2:00 / 3:20')).not.toBeNull();
+});
+
+test('issue 14 AC3: the time and slider update at least 4 times a second while playing', async () => {
+  await show();
+  press('Play');
+
+  const seen: number[] = [];
+  for (let step = 0; step < 4; step++) {
+    context.currentTime = step + 1.5;
+    act(() => void vi.advanceTimersByTime(250));
+    expect(readout(`0:0${step + 1} / 3:20`)).not.toBeNull();
+    seen.push(Number(slider().value));
+  }
+
+  expect(seen.map(Math.round)).toEqual([1, 2, 3, 4]);
+});
+
+test('issue 14 AC3: from one hour the times read h:mm:ss', async () => {
+  context.duration = 3725;
+  await show();
+  seek(3600);
+
+  expect(readout('1:00:00 / 1:02:05')).not.toBeNull();
+});
+
+test('issue 14 AC5: while loading, a message shows and the controls are unavailable', async () => {
+  let arrive!: (data: ArrayBuffer) => void;
+  fetchAudio.mockReturnValue(new Promise((resolve) => (arrive = resolve)));
+  await show();
+
+  expect(screen.getByRole('status').textContent).toBe('Loading the audio...');
+  expect(button('Play').disabled).toBe(true);
+  expect(button('Stop').disabled).toBe(true);
+  expect(slider().disabled).toBe(true);
+
+  arrive(new ArrayBuffer(8));
+  await settle();
+
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(button('Play').disabled).toBe(false);
+  expect(button('Stop').disabled).toBe(false);
+  expect(slider().disabled).toBe(false);
+});
+
+test('issue 14 AC6: a failed fetch is explained, and Try again loads the audio', async () => {
+  fetchAudio.mockRejectedValueOnce(new Error('HTTP 404'));
+  await show();
+
+  expect(screen.getByRole('alert').textContent).toBe('The audio could not be loaded.');
+  expect(button('Play').disabled).toBe(true);
+  const again = button('Try again');
+  again.focus();
+
+  fireEvent.click(again);
+  expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2 }));
+  await settle();
+
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  expect(button('Play').disabled).toBe(false);
+});
+
+test('issue 14 AC7: a file that cannot be decoded is named, and the controls are unavailable', async () => {
+  context.duration = null;
+  await show();
+
+  expect(screen.getByRole('alert').textContent).toBe('song.mp3 cannot be played.');
+  expect(button('Play').disabled).toBe(true);
+  expect(button('Stop').disabled).toBe(true);
+  expect(slider().disabled).toBe(true);
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+});
+
+test('issue 14 AC9: audio loaded for another track is never shown as this one', async () => {
+  player.load('other.mp3');
+  await show(false);
+
+  expect(screen.getByRole('status').textContent).toBe('Loading the audio...');
+  expect(button('Play').disabled).toBe(true);
+  expect(readout('0:00 / 0:00')).not.toBeNull();
+});
+
+test('issue 14 AC11: at the end the position returns to 0:00 and the button shows Play', async () => {
+  await show();
+  press('Play');
+  pass(100);
+  expect(readout('1:39 / 3:20')).not.toBeNull();
+  expect(button('Pause')).not.toBeNull();
+
+  pass(101);
+  act(() => context.sources[0]?.onended?.());
+
+  expect(readout('0:00 / 3:20')).not.toBeNull();
+  expect(slider().value).toBe('0');
+  expect(button('Play')).not.toBeNull();
+});
+
+test('issue 14 AC14: controls are named, the slider reads as a time and nothing announces it', async () => {
+  await show();
+  seek(65);
+
+  expect(slider().getAttribute('aria-valuetext')).toBe('1:05 of 3:20');
+  expect(button('Play')).not.toBeNull();
+  expect(button('Stop')).not.toBeNull();
+  press('Play');
+  expect(button('Pause')).not.toBeNull();
+  const time = screen.getByText('1:05 / 3:20');
+  expect(time.closest('[aria-live], [role=status], [role=alert], [role=timer], output')).toBeNull();
+});
+
+test('issue 14 AC4: leaving releases the timer and listeners, and the sound goes on', async () => {
+  const view = await show();
+  press('Play');
+  expect(vi.getTimerCount()).toBe(1);
+  expect(listeners).toBeGreaterThan(0);
+
+  view.unmount();
+
+  expect(vi.getTimerCount()).toBe(0);
+  expect(listeners).toBe(0);
+  expect(context.active).toHaveLength(1);
+});
