@@ -23,7 +23,7 @@
 | Item | Raised | Decider | State |
 |------|--------|---------|-------|
 | Signalsmith preset to hear | T6, 2026-12-30 | user | done |
-| Low E at 50% misses the 10 cent limit (19 cents) | T6, 2026-12-30 | user | owner-accepted with the recommendation at this gate |
+| Low E at 50% misses the 10 cent limit (19 cents) | T6, 2026-12-30 | user | open |
 | Cause of the crackling at 50% and 75% | T7, 2026-12-30 | #16 | done: recorded as the main risk in `findings.md` |
 
 ## Verification
