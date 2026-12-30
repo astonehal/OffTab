@@ -1,25 +1,38 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import * as fsPromises from 'node:fs/promises';
 import http, { type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { createServer, preview, type PreviewServer, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
-import { readListing } from './trackLibrary.ts';
+import { findAudioFile, readListing } from './trackLibrary.ts';
 import { trackLibrary } from './trackPlugin';
 
-// Passes through, so that one test can hand the server a listing that cannot be serialised.
+// Passes through, so that a test can hand the server a listing or a file that the disk would not.
 vi.mock('./trackLibrary.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./trackLibrary.ts')>();
-  return { readListing: vi.fn(actual.readListing) };
+  return {
+    readListing: vi.fn(actual.readListing),
+    findAudioFile: vi.fn(actual.findAudioFile),
+  };
 });
+
+// Passes through, so that a test can see whether the server closed what it opened.
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>();
+  return { ...actual, open: vi.fn(actual.open) };
+});
+
+// Every byte value, so that a text decoding on the way would show.
+const BYTES = Buffer.from(Array.from({ length: 1024 }, (_, index) => index % 256));
 
 let root: string;
 let dev: ViteDevServer;
 let built: PreviewServer;
 
-function write(relative: string, content = '') {
+function write(relative: string, content: string | Buffer = '') {
   const file = path.join(root, relative);
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, content);
@@ -34,6 +47,18 @@ beforeAll(async () => {
   write('tracks/a.mp3');
   write('tracks/sub/page.html', '<p>not part of the app</p>');
   write('tracks/sub/tsconfig.json', '{}');
+  for (const extension of ['mp3', 'wav', 'flac', 'ogg', 'opus', 'm4a', 'aac']) {
+    write(`tracks/sub/${extension}/tone.${extension}`, BYTES);
+  }
+  write('tracks/sub/upper/TONE.MP3', BYTES);
+  write('tracks/sub/My Song + #1 & 50% é.mp3', BYTES);
+  write('tracks/sub/empty.wav');
+  write('tracks/sub/big.wav', Buffer.alloc(16 * 1024 * 1024));
+  write('tracks/sub/.hidden.mp3', 'SECRET');
+  write('tracks/sub/.cache/b.mp3', 'SECRET');
+  write('tracks/sub/notes.txt', 'SECRET');
+  write('outside/secret.mp3', 'SECRET');
+  symlinkSync(path.join(root, 'outside'), path.join(root, 'tracks/sub/link'), 'junction');
 
   const shared = {
     root,
@@ -57,6 +82,7 @@ interface Reply {
   status: number;
   headers: IncomingHttpHeaders;
   body: string;
+  bytes: Buffer;
 }
 
 /** node:http sends the path and headers as written, which fetch does not. */
@@ -69,10 +95,13 @@ function send(
   return new Promise((resolve, reject) => {
     http
       .request({ host: '127.0.0.1', port, path: url, method, headers, agent: false }, (res) => {
-        let body = '';
-        res.setEncoding('utf8');
-        res.on('data', (chunk: string) => (body += chunk));
-        res.on('end', () => resolve({ status: res.statusCode!, headers: res.headers, body }));
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => {
+          const bytes = Buffer.concat(chunks);
+          const body = bytes.toString('utf8');
+          resolve({ status: res.statusCode!, headers: res.headers, body, bytes });
+        });
       })
       .on('error', reject)
       .end();
@@ -143,7 +172,7 @@ describe.each([
     expect((await send(server(), '/api/tracks')).status).toBe(200);
   });
 
-  test('issue 4 AC21: there is no file route', async () => {
+  test('issue 4 AC21: the listing route serves no file', async () => {
     for (const url of ['/api/tracks/../secret.mp3', '/api/tracks/a.mp3']) {
       const reply = await send(server(), url);
       expect(reply.headers['cross-origin-resource-policy']).toBeUndefined();
@@ -176,6 +205,176 @@ describe.each([
     expect(await allowed('https://evil.example')).toBeUndefined();
     // Positive control: the default still allows localhost.
     expect(await allowed('http://localhost:9999')).toBe('http://localhost:9999');
+  });
+
+  const audio = (track: string) => `/api/audio?${new URLSearchParams({ track })}`;
+
+  /** The file handles opened since the mock was last cleared that are still open. */
+  async function stillOpen() {
+    const handles = await Promise.all(
+      vi.mocked(fsPromises.open).mock.results.map((result) => result.value),
+    );
+    return handles.filter((handle) => handle.fd !== -1).length;
+  }
+
+  test.each([
+    ['mp3', 'audio/mpeg'],
+    ['wav', 'audio/wav'],
+    ['flac', 'audio/flac'],
+    ['ogg', 'audio/ogg'],
+    ['opus', 'audio/ogg'],
+    ['m4a', 'audio/mp4'],
+    ['aac', 'audio/aac'],
+  ])('issue 14 AC1: a .%s file is sent whole as %s', async (extension, type) => {
+    const reply = await send(server(), audio(`sub/${extension}/tone.${extension}`));
+
+    expect(reply.status).toBe(200);
+    expect(reply.headers['content-type']).toBe(type);
+    expect(reply.headers['content-length']).toBe('1024');
+    expect(reply.headers['cache-control']).toBe('no-store');
+    expect(reply.headers['cross-origin-resource-policy']).toBe('same-origin');
+    expect(reply.headers['x-content-type-options']).toBe('nosniff');
+    expect(reply.bytes.equals(BYTES)).toBe(true);
+  });
+
+  test('issue 14 AC1: the extension of the type ignores case', async () => {
+    const reply = await send(server(), audio('sub/upper/TONE.MP3'));
+
+    expect(reply.status).toBe(200);
+    expect(reply.headers['content-type']).toBe('audio/mpeg');
+  });
+
+  test('issue 14 AC1: a name with spaces and reserved characters is found', async () => {
+    const reply = await send(server(), audio('sub/My Song + #1 & 50% é.mp3'));
+
+    expect(reply.status).toBe(200);
+    expect(reply.bytes.equals(BYTES)).toBe(true);
+  });
+
+  test('issue 14 AC1: an empty file is sent as empty', async () => {
+    const reply = await send(server(), audio('sub/empty.wav'));
+
+    expect(reply.status).toBe(200);
+    expect(reply.headers['content-length']).toBe('0');
+    expect(reply.bytes).toHaveLength(0);
+  });
+
+  test('issue 14 AC1: a Range header is ignored', async () => {
+    const reply = await send(server(), audio('sub/wav/tone.wav'), {
+      headers: { range: 'bytes=0-3' },
+    });
+
+    expect(reply.status).toBe(200);
+    expect(reply.bytes.equals(BYTES)).toBe(true);
+  });
+
+  test('issue 14 AC16: HEAD gets the headers and no content, and the file is closed', async () => {
+    vi.mocked(fsPromises.open).mockClear();
+
+    const reply = await send(server(), audio('sub/wav/tone.wav'), { method: 'HEAD' });
+
+    expect(reply.status).toBe(200);
+    expect(reply.headers['content-type']).toBe('audio/wav');
+    expect(reply.headers['content-length']).toBe('1024');
+    expect(reply.bytes).toHaveLength(0);
+    expect(fsPromises.open).toHaveBeenCalledTimes(1);
+    await expect.poll(stillOpen).toBe(0);
+  });
+
+  test('issue 14 AC1: the file is closed after it is sent', async () => {
+    vi.mocked(fsPromises.open).mockClear();
+
+    await send(server(), audio('sub/wav/tone.wav'));
+
+    expect(fsPromises.open).toHaveBeenCalledTimes(1);
+    await expect.poll(stillOpen).toBe(0);
+  });
+
+  test('issue 14 AC1: an abandoned download closes the file, and serving goes on', async () => {
+    vi.mocked(fsPromises.open).mockClear();
+    const { port } = (server() as http.Server).address() as AddressInfo;
+
+    await new Promise<void>((resolve, reject) => {
+      const request = http.get(
+        { host: '127.0.0.1', port, path: audio('sub/big.wav'), agent: false },
+        (res) => {
+          res.once('data', () => {
+            request.destroy();
+            resolve();
+          });
+        },
+      );
+      request.on('error', reject);
+    });
+
+    await expect.poll(stillOpen).toBe(0);
+    expect(fsPromises.open).toHaveBeenCalledTimes(1);
+    expect((await send(server(), audio('sub/wav/tone.wav'))).status).toBe(200);
+  });
+
+  test.each([
+    '',
+    'track=',
+    'track=..%2Fsecret.mp3',
+    'track=%2e%2e%2fsecret.mp3',
+    'track=sub%2F..%2F..%2Fsecret.mp3',
+    'track=..%5Csecret.mp3',
+    'track=%252e%252e%252fsecret.mp3',
+    'track=sub%2Flink%2Fsecret.mp3',
+    'track=sub%2F.hidden.mp3',
+    'track=sub%2F.cache%2Fb.mp3',
+    'track=sub%2Fnotes.txt',
+    'track=sub%2Ftsconfig.json',
+    'track=sub%2Fpage.html',
+    'track=sub%2Fnope.mp3',
+    'track=sub%2Fmp3',
+    'track=C%3A%2Fa.mp3',
+    'track=%00',
+    'folder=sub',
+  ])('issue 14 AC16: ?%s is a 404 with no file content', async (query) => {
+    const reply = await send(server(), `/api/audio?${query}`);
+
+    expect(reply.status).toBe(404);
+    expect(reply.bytes).toHaveLength(0);
+    expect((await send(server(), `/api/audio?${query}`, { method: 'HEAD' })).status).toBe(404);
+  });
+
+  test('issue 14 AC16: a file that has gone since it was found is a 404', async () => {
+    vi.mocked(findAudioFile).mockResolvedValueOnce(path.join(root, 'tracks', 'gone.mp3'));
+
+    expect((await send(server(), audio('gone.mp3'))).status).toBe(404);
+  });
+
+  test('issue 14 AC16: any other failure is a 500 that names no path', async () => {
+    vi.mocked(findAudioFile).mockRejectedValueOnce(
+      Object.assign(new Error(`EACCES: ${root}`), { code: 'EACCES' }),
+    );
+
+    const reply = await send(server(), audio('a.mp3'));
+
+    expect(reply.status).toBe(500);
+    expect(reply.bytes).toHaveLength(0);
+    expect((await send(server(), audio('a.mp3'))).status).toBe(200);
+  });
+
+  test('issue 14 AC16: only GET and HEAD are accepted', async () => {
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      const reply = await send(server(), audio('sub/wav/tone.wav'), { method });
+      expect(reply.status).toBe(405);
+      expect(reply.headers.allow).toBe('GET, HEAD');
+      expect(reply.bytes).toHaveLength(0);
+    }
+    // Positive control: GET of the same file has content.
+    expect((await send(server(), audio('sub/wav/tone.wav'))).bytes).toHaveLength(1024);
+  });
+
+  test('issue 14 AC16: a foreign Host header gets no audio', async () => {
+    const reply = await send(server(), audio('sub/wav/tone.wav'), {
+      headers: { host: 'evil.example' },
+    });
+
+    expect(reply.status).toBe(403);
+    expect(reply.bytes.includes(BYTES)).toBe(false);
   });
 });
 

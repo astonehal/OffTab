@@ -1,19 +1,72 @@
+import { open } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import type { Connect, Logger, Plugin } from 'vite';
-import { readListing } from './trackLibrary.ts';
+import { findAudioFile, readListing } from './trackLibrary.ts';
 
-const ENDPOINT = '/api/tracks';
+const LISTING = '/api/tracks';
+const AUDIO = '/api/audio';
 const DEFAULT_DIR = 'tracks';
+
+// One for each of AUDIO_EXTENSIONS. An .opus file is Opus in an Ogg container.
+const CONTENT_TYPES: Record<string, string> = {
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.flac': 'audio/flac',
+  '.ogg': 'audio/ogg',
+  '.opus': 'audio/ogg',
+  '.m4a': 'audio/mp4',
+  '.aac': 'audio/aac',
+};
+
+const PROTECTIVE_HEADERS = {
+  'Cache-Control': 'no-store',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'X-Content-Type-Options': 'nosniff',
+};
 
 function isInside(dir: string, candidate: string): boolean {
   const relative = path.relative(dir, candidate);
   return !path.isAbsolute(relative) && relative !== '..' && !relative.startsWith(`..${path.sep}`);
 }
 
+/** Sends the whole file. Range is ignored. */
+async function sendAudio(
+  rootDir: string,
+  track: string,
+  head: boolean,
+  res: ServerResponse,
+): Promise<void> {
+  const file = await findAudioFile(rootDir, track);
+  if (file === null) {
+    res.writeHead(404, PROTECTIVE_HEADERS).end();
+    return;
+  }
+  const handle = await open(file, 'r');
+  try {
+    const { size } = await handle.stat();
+    res.writeHead(200, {
+      ...PROTECTIVE_HEADERS,
+      'Content-Type': CONTENT_TYPES[path.extname(file).toLowerCase()],
+      'Content-Length': size,
+    });
+    if (head || size === 0) {
+      res.end();
+      return;
+    }
+    // No further than the length already sent, should the file grow.
+    await pipeline(handle.createReadStream({ end: size - 1 }), res);
+  } finally {
+    // Does nothing if the stream has closed it.
+    await handle.close();
+  }
+}
+
 /**
- * Serves one folder's listing at GET /api/tracks?folder=<path> in the dev and preview servers.
- * There is no route to a file. `dir` is relative to the project root; the default is "tracks".
+ * Serves, in the dev and preview servers, one folder's listing at GET /api/tracks?folder=<path> and
+ * one audio file of it at GET /api/audio?track=<path>. `dir` is relative to the project root; the
+ * default is "tracks".
  */
 export function trackLibrary(options: { dir?: string }): Plugin {
   let tracksDir = '';
@@ -28,7 +81,8 @@ export function trackLibrary(options: { dir?: string }): Plugin {
       // Split by hand: new URL() can throw on a path that starts with "//".
       const url = req.url ?? '';
       const query = url.indexOf('?');
-      if ((query < 0 ? url : url.slice(0, query)) !== ENDPOINT) {
+      const endpoint = query < 0 ? url : url.slice(0, query);
+      if (endpoint !== LISTING && endpoint !== AUDIO) {
         next();
         return;
       }
@@ -37,15 +91,28 @@ export function trackLibrary(options: { dir?: string }): Plugin {
         return;
       }
       const params = new URLSearchParams(query < 0 ? '' : url.slice(query + 1));
+      if (endpoint === AUDIO) {
+        const track = params.get('track') ?? '';
+        sendAudio(tracksDir, track, req.method === 'HEAD', res).catch((error: unknown) => {
+          const { code } = error as NodeJS.ErrnoException;
+          // The browser gave up on the download.
+          if (code === 'ERR_STREAM_PREMATURE_CLOSE') return;
+          if (!res.headersSent) {
+            // ENOENT: the file went after it was found.
+            res.writeHead(code === 'ENOENT' ? 404 : 500, PROTECTIVE_HEADERS).end();
+            if (code === 'ENOENT') return;
+          }
+          logger.error(`Could not send an audio file: ${String(error)}`);
+        });
+        return;
+      }
       function reply(status: number, body: unknown) {
         // Before the headers: a listing too long for one string throws, and can still get a 500.
         const text = JSON.stringify(body);
         res
           .writeHead(status, {
+            ...PROTECTIVE_HEADERS,
             'Content-Type': 'application/json; charset=utf-8',
-            'Cache-Control': 'no-store',
-            'Cross-Origin-Resource-Policy': 'same-origin',
-            'X-Content-Type-Options': 'nosniff',
           })
           .end(text);
       }
