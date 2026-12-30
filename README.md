@@ -2,10 +2,19 @@
 
 A guitar improvisation practice app: play along to backing tracks with an interactive fretboard,
 record takes, and later get fit and "catchiness" feedback. It is at an early stage: the Library view
-lists your backing tracks, the Practice view shows a track's name, key and tempo, without playing it
-yet, and the Review view is still empty.
+lists your backing tracks, the Practice view plays a track and shows its name, key and tempo, and the
+Review view is still empty.
 
-Below the key and tempo, the Practice view draws a fretboard that highlights a scale with the root
+Below the key and tempo are the player controls: "Play" (which reads "Pause" while the track plays),
+"Stop", a slider to seek with, and the current time and duration. A track opens stopped at 0:00,
+also after a page reload, and at its end it stops and returns to 0:00. It keeps playing while you are
+on the Library or Review view; return to Practice to pause it. Opening another track stops it.
+
+With the keyboard, Tab reaches the buttons and the slider. On the slider, the Left or Down arrow goes
+back 5 seconds, Right or Up goes forward 5 seconds, and Home and End go to the start and the end.
+Dragging the slider moves the sound once, when you let go.
+
+Below the player, the Practice view draws a fretboard that highlights a scale with the root
 notes standing out, and numbers the frets that have position markers. A dropdown chooses among the
 scales that suit the key, starting at Major for a major key and Natural minor for a minor key, and
 the dots can show note names or scale degrees.
@@ -45,14 +54,14 @@ Create a folder named `tracks` in the repository root and put your audio files i
 `.wav`, `.flac`, `.ogg`, `.opus`, `.m4a` or `.aac`. You can sort them into subfolders, which the
 Library view lets you browse. After adding, changing or removing files, refresh the page.
 
-- The folder is read by the app's own server, so this works with `npm run dev` and with the preview
-  server of a build (`npm run build`, then `npx vite preview`). Hosting `dist/` any other way shows
-  no tracks.
+- The folder is read by the app's own server, which also serves the audio files to the page. This
+  works with `npm run dev` and with the preview server of a build (`npm run build`, then
+  `npx vite preview`). Hosting `dist/` any other way shows no tracks.
 - Shortcuts inside `tracks` (symlinks and junctions) are skipped, so nothing outside the folder is
   read. `tracks` itself may be a junction or symlink to your music folder.
 - Files and folders whose names start with `.` are not shown.
 - Nothing is sent anywhere else. Running a server with `--host` would let other devices on your
-  network read the track list.
+  network read the track list and the audio files.
 
 ## Commands
 
