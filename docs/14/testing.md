@@ -56,7 +56,9 @@ HEAD handling, also covered by the server unit tests (AC16).
 - T5, 2026-12-30, at c0cc0ce: "Looks and sounds good.  Would there be a way to stop the stutter
   when seeking?"
 - T9, 2026-12-30, at b9d6588: "All looking good"
-- The review fixes (f62e968, 7491329, c92e5c7, f125261): not yet tried by the user.
+- Review gate, 2026-12-30, code of f125261, the two slider fixes (held past the end; press while
+  loading): "both slider checks work, approve and open the PR". The leading-slash and logging fixes
+  are covered by tests only.
 - The user's own `.m4a`, `.aac`, `.flac`, `.ogg` and `.opus` files: "Not tried".
 
 ## Gaps

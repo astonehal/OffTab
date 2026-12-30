@@ -27,7 +27,9 @@ No findings.
 
 ## Final state
 
-Clean. The review fixes have not been tried by the user.
+Clean. The user tried the two slider fixes at the review gate, 2026-12-30 (code of f125261):
+"both slider checks work, approve and open the PR". The leading-slash and logging fixes are covered
+by tests only.
 
 ## Verification
 
@@ -40,4 +42,4 @@ Clean. The review fixes have not been tried by the user.
 - RESULT step=test:e2e exit=0 (439 passed, 41 skipped)
 - RESULT commit=f125261 dirty=0
 
-## Status: DRAFT
+## Status: APPROVED
