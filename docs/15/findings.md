@@ -1,7 +1,41 @@
 # Issue 15: Tempo control findings
 
-Status of this document: measurements complete, **listening test not done**. The recommendation
-waits for the listening scores.
+## Recommendation
+
+**Use Signalsmith Stretch (MIT) with its `cheaper` preset for #16.**
+
+Why:
+
+- It is the only approach that meets the listening bar: 4.6 average at 75-120% (needs 4) and 3.3 at
+  50% (needs 3). The browser's method scored 3.4 and 1.3, SoundTouch 3.1 and 1.0.
+- The listener reported no gaps or clicks from it in the 20-change run ("very very smooth"), and
+  heard gaps or odd artifacts from both others.
+- It holds pitch: no measurable error except on low E at 50%.
+- CPU (under 2% of real time offline) and tempo-change latency (117-175 ms) are within the limits.
+- It has loop points, which #17 will need (from its README; not tried).
+
+Main trade-off: **crackling at slow tempos.** The listener heard crackling or smearing at 50% and,
+faintly, at 75% on two of the three clips. It costs a new worklet, 140 ms from play to sound and
+roughly double the sample memory, where the browser's method is free and near-instant but sounds
+clearly worse when slowed.
+
+Risks, and what #16 should do first:
+
+1. Find the cause of the crackling. At 50% the output has two faint copies of each tone burst (6%
+   of the energy, up to 123 ms away), which the default preset does not; that may be part of it. The
+   copies are nearly absent at 75%, so they do not explain the crackling heard there. Try other
+   block settings (`configure({ blockMs, intervalMs })`), and check whether loud masters clip on
+   output. Neither was tried.
+2. The library has one main author, ships no TypeScript types and no licence file in its package.
+3. It gives no end-of-track event, and its processor never stops, so nodes must be reused.
+
+Why not the others:
+
+- **Browser `preservesPitch`:** warble and smeared drum hits when slowed (1.3 average at 50%, 2.0 at
+  75%), and gaps and clicks in the 20-change run. It also has no range looping.
+- **SoundTouch:** the lowest scores, warble at every changed tempo, gaps in the 20-change run, and
+  the most CPU. It did warble in the pitch measurements too.
+- **Rubber Band:** GPL or paid. **Tone.js `GrainPlayer`** and the LGPL ports: not run, see below.
 
 ## Candidates
 
@@ -19,30 +53,63 @@ waits for the listening scores.
   no waveform alignment, has no public position, and the package is large (5.4 MB).
 - Changing only `playbackRate` on a plain source changes pitch. It is the `plain` control below.
 
-## Summary against the thresholds
+## Listening test
 
-| Measure (threshold) | Signalsmith | SoundTouch | Browser `preservesPitch` |
+By the user, 2026-12-30, on headphones in Chrome 159, engines shown blind as A, B and C. Three of
+their own commercial backing tracks, here called clips 1-3 (not in the repo). Scores are 1 unusable,
+3 fine to practise to, 5 no flaw noticed. They are the user's and cannot be reproduced by a command.
+
+| Approach | Clip | 50% | 75% | 100% | 120% | Heard |
+|---|---|---|---|---|---|---|
+| Signalsmith | 1 | 3 | 3 | 5 | 5 | 50%: significant crackling in the background. 75%: very low crackling, otherwise much higher |
+| Signalsmith | 2 | 3 | 3 | 5 | 5 | 50%: crackling, a tiny bit of smearing. 75%: a little crackling |
+| Signalsmith | 3 | 4 | 5 | 5 | 5 | 50%: some smearing on snare hits |
+| Browser | 1 | 2 | 3 | 5 | 3 | 50%: warble, especially bass; drums odd. 75%: less warble. 120%: slight warble, "a bit of pitch increase?" |
+| Browser | 2 | 1 | 1 | 5 | 3 | Warble and smeared drum hits, less at 120% |
+| Browser | 3 | 1 | 2 | 5 | 4 | 50%: very bad warble and crackle on strong bass; 75%: the same on bass; 120%: very slight warble |
+| SoundTouch | 1 | 1 | 1 | 5 | 1 | Warble and crackling |
+| SoundTouch | 2 | 1 | 2 | 5 | 2 | Warble, crackling and smearing |
+| SoundTouch | 3 | 1 | 3 | 5 | 4 | 50%: warble and crackle on all drum hits; less at faster tempos |
+
+| Average | 50% | 75% | 100% | 120% | 75-120% | 75% and 120% only |
+|---|---|---|---|---|---|---|
+| Signalsmith | 3.3 | 3.7 | 5.0 | 5.0 | 4.6 | 4.3 |
+| Browser | 1.3 | 2.0 | 5.0 | 3.3 | 3.4 | 2.7 |
+| SoundTouch | 1.0 | 2.0 | 5.0 | 2.3 | 3.1 | 2.2 |
+
+The bar is met by Signalsmith with or without the unchanged 100% rows. At 75% alone it averages 3.7.
+
+20-change run (on clip 3): Signalsmith "no gaps, clicks or anything"; browser "lots of gaps and cut
+outs of audio plus clicking throughout"; SoundTouch "major gaps, weird artifacts in all different
+pitches". The script itself pauses and seeks.
+
+By ear for Signalsmith, asked at 50, 75 and 120%: the tempo changed with the pitch unchanged, and
+play, pause, seek, stop and end of track behaved.
+
+## Against the thresholds
+
+| Measure (threshold) | Signalsmith `cheaper` | SoundTouch | Browser |
 |---|---|---|---|
-| CPU (under 25% of real time) | pass: 2.5-3.0% offline | pass: 5-14% offline | pass: 0.6% of one core above plain, live at 50%. No offline figure |
-| Dropouts, 60 s at 50% (none) | pass | pass | pass |
-| Tempo-change latency (200 ms) | pass: about 120 ms | pass: 127-157 ms | pass: about 10 ms |
-| Play latency (no threshold) | 120 ms | 151 ms | at most 20 ms |
-| Position error (50 ms) | pass: 4-7 ms | pass: 10-30 ms | pass: 33-34 ms |
+| Listening (4+ at 75-120%, 3+ at 50%) | **pass**: 4.6 and 3.3 | fail | fail |
+| CPU (under 25% of real time) | pass: 1.9% offline; 6% of one core above plain, live at 50% | pass: 6-18% offline | pass: 1.4% of one core above plain. No offline figure |
+| Dropouts, 60 s at 50% (none) | pass | one 10 ms device underrun in the second run, none in the first | pass |
+| Tempo-change latency (200 ms) | pass: 117-175 ms | pass: 139-157 ms | pass: about 10 ms |
+| Play latency (no threshold) | 140 ms | 151 ms | at most 20 ms |
+| Position error (50 ms) | raw **fail**: 64 ms; main bursts 1 ms (see below) | pass: 30 ms | pass: 32 ms |
 | Duration (within 1%) | pass | pass | pass |
 | Pitch, 440 and 1318.5 Hz (10 cents) | pass | 440 Hz at 75% fails in its worst window (19 cents) | pass |
-| Pitch, 82.4 Hz, low E (10 cents) | **fail**: 15.9 cents at 50%, 10.5 at 75% | **fail**: windows up to 11 cents at 50% and 102 at 75% | pass |
-| Listening (4+ at 75-120%, 3+ at 50%) | not done | not done | not done |
+| Pitch, 82.4 Hz, low E (10 cents) | **fail at 50% only**: 19 cents mean, one window at 113 | **fail**: up to 11 cents at 50% and 102 at 75% | pass |
 
-The position figures are the range over the two live runs made while building; the table further
-down is from the later one.
+### Missed thresholds of the recommended approach
 
-### Missed thresholds so far
+- **Low E at 50%:** 19 cents mean against 10. It passes at 75, 100 and 120%. The default preset is
+  worse: about 0.45 Hz sharp at every tempo, 16 cents at 50% and about 10 at 75% and 100%.
+- **Position, as first measured:** 64 ms against 50. The test counted the faint copies of a burst as
+  bursts in the wrong place. Counting only the strongest piece of each burst the largest error is
+  1 ms, and a control with the report deliberately 60 ms wrong still fails that way of counting.
+  The reported position is right; the copies are a sound-quality flaw, listed under Risks.
 
-- **Signalsmith, default preset**, reads about 0.4-0.5 Hz sharp. In cents that only matters at low
-  notes. Its `cheaper` preset has no such offset and passes except at 50% on low E (19 cents mean,
-  one window at 113). It was rendered offline only; the listening page uses the default preset.
-- **SoundTouch** warbles in some 200 ms windows.
-- Only the browser's own method is within 10 cents everywhere.
+The default preset was not heard at length: the user chose to hear `cheaper` for its pitch.
 
 ## How each would fit the player (#16)
 
@@ -52,37 +119,32 @@ reset to 100% in the player's `discard()`, which every new track goes through.
 
 | | Signalsmith | SoundTouch | Browser `preservesPitch` |
 |---|---|---|---|
-| Play, pause, seek | Replace the buffer source with one stretch node; commands are `schedule()` calls about 120 ms ahead | Keeps the buffer source and adds a worklet node; a new pair on every play and seek | Replace decode and buffer source with a media element: `play()`, `pause()`, `currentTime` |
+| Play, pause, seek | Replace the buffer source with one stretch node; commands are `schedule()` calls about 140 ms ahead | Keeps the buffer source and adds a worklet node; a new pair on every play and seek | Replace decode and buffer source with a media element: `play()`, `pause()`, `currentTime` |
 | Stop, end of track | No end event; the engine watches the position | A silent source must keep the node fed, or the last 130 ms are lost; the engine watches the position | `ended` event |
 | Position | Audio clock plus our own anchors | The same, minus a delay that varies with tempo and is calibrated by us (the library reports none) | `element.currentTime`, not the audio clock |
 | Looping (#17) | The library has `loopStart` / `loopEnd` (from its README; not tried) | The source node has its own loop points; whether the worklet joins cleanly is not tried | No range looping; seeking back at B would probably leave a gap (not tried) |
-| Recording sync (#20) | 120 ms start delay must be allowed for | 107-133 ms delay must be allowed for | Position is less tightly tied to the audio clock |
-| Other costs | Copies the samples into the worklet (83 ms for 5 minutes), so memory roughly doubles; its processor never stops, so nodes must be reused | Most CPU of the three | No dependency |
+| Recording sync (#20) | 140 ms start delay must be allowed for | 107-133 ms delay must be allowed for | Position is less tightly tied to the audio clock |
+| Other costs | Copies the samples into the worklet (159 ms for 5 minutes), so memory roughly doubles; its processor never stops, so nodes must be reused | Most CPU of the three | No dependency |
 
 At 100%, #16 could keep today's plain source and switch engines only when the tempo changes; this
 was not tried.
-
-## Recommendation
-
-**Pending the listening test.** The numbers do not decide it: the sound quality bar has not been
-tested, and it is where these methods are likely to differ most.
 
 ## Limits of the measurements
 
 - Latency figures exclude the output device's own delay.
 - Pitch ignores loudness wobble, the gap detector ignores phase jumps, and capture records the left
-  channel only. Clicks and sound quality need a listener.
-- Dropouts were run at 50% only, on an idle machine.
-- SoundTouch CPU swings between 5% and 14% by tempo; the cause was not investigated.
-- The browser method's duration run at 50% found 135 markers where 120 were sent (some bursts split
-  or doubled); not investigated. Its duration was still within 1%.
+  channel only. Crackling is not measured by any of them.
+- Dropouts were run at 50% only, on an otherwise idle machine.
+- SoundTouch CPU swings between 6% and 18% by tempo; the cause was not investigated.
 - SoundTouch's delay table was calibrated with the same kind of signal the position test uses.
 
 ## Measurements
 
 Reproduce with `npm --prefix spikes/15-tempo ci` then `npm --prefix spikes/15-tempo run measure`
-(see `spikes/15-tempo/README.md`). All audio is generated. These tables are from the run at commit
-`79a6422`.
+(see `spikes/15-tempo/README.md`). All audio is generated. "signalsmith" is the `cheaper` preset.
+The tables are from the full run at commit `2ab13d8`, except the position and echo tables, from
+`--only=position` and `--only=echo` at `c728e32`, which added those columns and that table without
+changing any engine.
 
 #### Machine
 
@@ -94,18 +156,18 @@ Reproduce with `npm --prefix spikes/15-tempo ci` then `npm --prefix spikes/15-te
 
 | Engine | 50% | 75% | 100% | 120% |
 | --- | --- | --- | --- | --- |
-| plain | 0.10% | 0.13% | 0.05% | 0.06% |
-| signalsmith | 2.48% | 2.96% | 2.87% | 2.91% |
-| signalsmith-cheaper | 2.47% | 2.34% | 2.38% | 1.85% |
-| soundtouch | 13.24% | 4.95% | 14.20% | 7.89% |
+| plain | 0.06% | 0.06% | 0.03% | 0.06% |
+| signalsmith | 1.84% | 1.85% | 1.85% | 1.85% |
+| signalsmith-default | 2.27% | 2.30% | 2.28% | 2.29% |
+| soundtouch | 15.27% | 5.54% | 17.83% | 6.44% |
 
 #### Load: decoded 5-minute stereo buffer to ready (median of 3)
 
 | Engine | ms |
 | --- | --- |
-| signalsmith | 82.6 |
-| soundtouch | 18.0 |
-| element | 55.8 |
+| signalsmith | 159.2 |
+| soundtouch | 15.3 |
+| element | 68.1 |
 
 #### Pitch: cents from the input tone, mean / worst 200 ms window (limit 10). "plain" is the control: it must fail away from 100%
 
@@ -114,12 +176,12 @@ Reproduce with `npm --prefix spikes/15-tempo ci` then `npm --prefix spikes/15-te
 | plain | 82.4 Hz | -1200.0 / -1200.0 FAIL | -498.0 / -498.0 FAIL | 0.0 / 0.0 pass | 315.6 / 315.6 FAIL |
 | plain | 440 Hz | -1200.0 / -1200.0 FAIL | -498.0 / -498.0 FAIL | 0.0 / 0.0 pass | 315.6 / 315.6 FAIL |
 | plain | 1318.5 Hz | -1200.0 / -1200.0 FAIL | -498.0 / -498.0 FAIL | 0.0 / -0.0 pass | 315.6 / 315.6 FAIL |
-| signalsmith | 82.4 Hz | 15.9 / 16.3 FAIL | 10.5 / 10.8 FAIL | 9.7 / 10.3 FAIL | 8.6 / 9.0 pass |
-| signalsmith | 440 Hz | 2.6 / 2.7 pass | 1.7 / 1.7 pass | 1.5 / 1.5 pass | 1.4 / 1.5 pass |
-| signalsmith | 1318.5 Hz | 0.9 / 0.9 pass | 0.7 / 0.7 pass | 0.7 / 0.7 pass | 0.6 / 0.6 pass |
-| signalsmith-cheaper | 82.4 Hz | 19.2 / 112.6 FAIL | 0.0 / -0.9 pass | 0.0 / -0.0 pass | -0.0 / -0.5 pass |
-| signalsmith-cheaper | 440 Hz | 0.0 / -0.0 pass | -0.0 / 0.0 pass | 0.0 / 0.0 pass | 0.0 / -0.0 pass |
-| signalsmith-cheaper | 1318.5 Hz | 0.0 / -0.0 pass | -0.0 / 0.0 pass | 0.0 / -0.0 pass | 0.0 / -0.0 pass |
+| signalsmith | 82.4 Hz | 19.2 / 112.6 FAIL | 0.0 / -0.9 pass | 0.0 / -0.0 pass | -0.0 / -0.5 pass |
+| signalsmith | 440 Hz | 0.0 / -0.0 pass | -0.0 / 0.0 pass | 0.0 / 0.0 pass | 0.0 / -0.0 pass |
+| signalsmith | 1318.5 Hz | 0.0 / -0.0 pass | -0.0 / 0.0 pass | 0.0 / -0.0 pass | 0.0 / -0.0 pass |
+| signalsmith-default | 82.4 Hz | 15.9 / 16.3 FAIL | 10.5 / 10.8 FAIL | 9.7 / 10.3 FAIL | 8.6 / 9.0 pass |
+| signalsmith-default | 440 Hz | 2.6 / 2.7 pass | 1.7 / 1.7 pass | 1.5 / 1.5 pass | 1.4 / 1.5 pass |
+| signalsmith-default | 1318.5 Hz | 0.9 / 0.9 pass | 0.7 / 0.7 pass | 0.7 / 0.7 pass | 0.6 / 0.6 pass |
 | soundtouch | 82.4 Hz | -3.3 / -11.2 FAIL | 1.9 / 102.0 FAIL | 1.5 / 9.4 pass | -1.3 / -9.0 pass |
 | soundtouch | 440 Hz | -0.1 / -0.8 pass | 0.7 / 19.4 FAIL | -0.0 / -0.0 pass | 0.1 / 0.4 pass |
 | soundtouch | 1318.5 Hz | -0.1 / -0.2 pass | -0.0 / -1.1 pass | -0.0 / 0.0 pass | 0.1 / 0.4 pass |
@@ -132,9 +194,9 @@ Reproduce with `npm --prefix spikes/15-tempo ci` then `npm --prefix spikes/15-te
 | Engine | 50% | 75% | 100% | 120% |
 | --- | --- | --- | --- | --- |
 | plain | 0.00% (120/120) pass | 0.00% (120/120) pass | 0.00% (120/120) pass | -0.00% (120/120) pass |
-| signalsmith | 0.25% (121/120) pass | -0.00% (120/120) pass | 0.00% (120/120) pass | -0.00% (120/120) pass |
+| signalsmith | 0.40% (360/120) pass | 0.32% (121/120) pass | 0.00% (120/120) pass | -0.00% (120/120) pass |
 | soundtouch | -0.03% (121/120) pass | -0.06% (120/120) pass | 0.00% (120/120) pass | 0.01% (120/120) pass |
-| element | -0.01% (135/120) pass | -0.01% (120/120) pass | -0.00% (120/120) pass | 0.07% (120/120) pass |
+| element | -0.01% (120/120) pass | -0.01% (120/120) pass | -0.00% (120/120) pass | 0.07% (120/120) pass |
 | control: plain at 100%, judged as 75% |  | -25.00% (120/120) FAIL |  |  |
 
 #### Fixed delay, offline: ms the markers lag their ideal time, median (range), first onset. Signalsmith is measured from its scheduled start
@@ -142,17 +204,15 @@ Reproduce with `npm --prefix spikes/15-tempo ci` then `npm --prefix spikes/15-te
 | Engine | 50% | 75% | 100% | 120% |
 | --- | --- | --- | --- | --- |
 | plain | 0 (-0 to 0), onset 4 | 0 (-0 to 0), onset 3 | 0 (-0 to 0), onset 2 | -0 (-0 to -0), onset 2 |
-| signalsmith | 1 (-145 to 1), onset -110 | 1 (0 to 1), onset 1 | 1 (0 to 1), onset 3 | 1 (0 to 2), onset -1 |
+| signalsmith | 1 (-123 to 117), onset -91 | -0 (-128 to -0), onset -100 | -0 (-0 to 0), onset 2 | 0 (0 to 0), onset -2 |
 | soundtouch | 107 (102 to 164), onset 150 | 118 (105 to 133), onset 147 | 133 (123 to 133), onset 139 | 131 (122 to 137), onset 128 |
-
-Live runs: headed Chromium 161.0.8219.4
 
 #### Play latency: play() to first captured sound, ms (median of 5). Fixed delay = the excess over "plain"
 
 | Engine | Median | Range | Fixed delay |
 | --- | --- | --- | --- |
 | plain | 20.0 | 20.0 to 20.0 | 0.0 |
-| signalsmith | 120.0 | 120.0 to 120.0 | 100.0 |
+| signalsmith | 140.0 | 140.0 to 140.0 | 120.0 |
 | soundtouch | 150.7 | 150.7 to 150.7 | 130.7 |
 | element | 0.0 | 0.0 to 0.0 | -20.0 |
 
@@ -161,34 +221,43 @@ Live runs: headed Chromium 161.0.8219.4
 | Engine | 100% to 50% | 50% to 120% |
 | --- | --- | --- |
 | plain | -0 (-0 to 0), fitted 1.00x then 0.50x | -0 (-0 to -0), fitted 0.50x then 1.20x |
-| signalsmith | 119 (119 to 119), fitted 1.00x then 0.50x | 121 (121 to 121), fitted 0.50x then 1.20x |
-| soundtouch | 154 (144 to 157), fitted 1.00x then 0.50x | 127 (127 to 150), fitted 0.49x then 1.20x |
-| element | 10 (10 to 27), fitted 1.00x then 0.50x | -2 (-13 to 6), fitted 0.50x then 1.20x |
+| signalsmith | 175 (174 to 176), fitted 1.00x then 0.49x | 117 (117 to 117), fitted 0.49x then 1.20x |
+| soundtouch | 157 (144 to 160), fitted 1.00x then 0.50x | 139 (126 to 150), fitted 0.49x then 1.20x |
+| element | 10 (9 to 27), fitted 1.00x then 0.50x | -2 (-2 to -2), fitted 0.50x then 1.20x |
 
 #### Position error over 20 tempo changes with pause and seek, ms (limit 50, excluding 200 ms after each command)
 
-| Engine | Largest | Median | Markers over 50 ms | Verdict |
-| --- | --- | --- | --- | --- |
-| control: plain | 1 | 0 | 0/71 | pass |
-| control: plain, report biased +60 ms | 60 | 60 | 71/71 | FAIL |
-| signalsmith | 4 | 1 | 0/75 | pass |
-| soundtouch | 30 | 3 | 0/74 | pass |
-| element | 34 | 8 | 0/72 | pass |
+| Engine | Largest | Median | Markers over 50 ms | Verdict | Largest, main bursts | Over 50 ms, main bursts |
+| --- | --- | --- | --- | --- | --- | --- |
+| control: plain | 1 | 0 | 0/71 | pass | 1 | 0/71 |
+| control: plain, report biased +60 ms | 60 | 60 | 71/71 | FAIL | 60 | 71/71 |
+| signalsmith | 64 | 0 | 17/91 | FAIL | 1 | 0/74 |
+| soundtouch | 30 | 3 | 0/73 | pass | 11 | 0/72 |
+| element | 32 | 8 | 0/72 | pass | 32 | 0/72 |
 
 #### Dropouts while playing a tone, headed browser, real output device; CPU of renderer and audio service as % of one core (minus plain)
 
 | Run | Seconds | Device underrun events | Underrun ms | Gaps over 5 ms (longest) | SoundTouch short blocks | Live CPU (minus plain) |
 | --- | --- | --- | --- | --- | --- | --- |
 | control: plain, 20 ms gap injected | 6 | 0 | 0.0 | 1 (20.0 ms) | n/a |  |
-| plain 100% | 60 | 0 | 0.0 | 0 (0.0 ms) | n/a | 1.2% (0.0) |
-| signalsmith 50% | 60 | 0 | 0.0 | 0 (0.0 ms) | n/a | 3.8% (2.6) |
-| soundtouch 50% | 60 | 0 | 0.0 | 0 (0.0 ms) | 0 | 13.9% (12.7) |
-| element 50% | 60 | 0 | 0.0 | 0 (0.0 ms) | n/a | 1.8% (0.6) |
+| plain 100% | 60 | 0 | 0.0 | 0 (0.0 ms) | n/a | 2.3% (0.0) |
+| signalsmith 50% | 60 | 0 | 0.0 | 0 (0.0 ms) | n/a | 8.3% (6.0) |
+| soundtouch 50% | 60 | 1 | 10.0 | 0 (0.0 ms) | 0 | 22.1% (19.8) |
+| element 50% | 60 | 0 | 0.0 | 0 (0.0 ms) | n/a | 3.7% (1.4) |
 
 #### Built app: 440 Hz pitch check against the minified vite build, cents mean / worst
 
 | Engine | 50% | 75% | 100% | 120% |
 | --- | --- | --- | --- | --- |
-| signalsmith | 2.6 / 2.7 pass | 1.7 / 1.7 pass | 1.5 / 1.5 pass | 1.4 / 1.5 pass |
+| signalsmith | 0.0 / -0.0 pass | -0.0 / 0.0 pass | 0.0 / 0.0 pass | 0.0 / -0.0 pass |
 | soundtouch | -0.1 / -0.8 pass | 0.7 / 19.4 FAIL | -0.0 / -0.0 pass | 0.1 / 0.4 pass |
 | element | 0.0 / 0.0 pass | 0.0 / 0.0 pass | 0.0 / 0.0 pass | 0.0 / -0.0 pass |
+
+#### Echoes: fainter copies of the tone bursts in the output (energy against the main burst)
+
+| Engine | 50% | 75% | 100% | 120% |
+| --- | --- | --- | --- | --- |
+| plain | none | none | none | none |
+| signalsmith | 160 in 80, up to 123 ms away, 6% energy | 1 in 80, up to 128 ms away, 1% energy | none | none |
+| signalsmith-default | 1 in 80, up to 147 ms away, 1% energy | none | none | none |
+| soundtouch | 1 in 80, up to 62 ms away, 3% energy | none | none | none |
