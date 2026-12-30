@@ -280,4 +280,33 @@ tasks:
 1. The controls go between the Key/Tempo boxes and the Scale dropdown.
 2. Up/Down arrows on the slider also move 5 seconds.
 
+## Amendment (2026-12-30, review round 1)
+
+The user chose "Play from there" for a thumb held past the end of the track (AC17): "You were
+playing when you grabbed the slider, so it carries on from where you let go. The button keeps
+showing \"Pause\" while you hold, even after the sound ends."
+
+`Player` gains two methods, used by `PlayerControls` for a drag:
+
+```ts
+hold(): void;                    // while held, a natural end leaves the state playing, with no source
+letGo(to: number | null): void;  // a position seeks there; null (no move) stops if the track has ended
+```
+
+Pause, Stop, another load or unload during a drag ends or overrides the hold, and unmounting
+calls `letGo(null)`.
+
+| ID | Task | Type | Depends on | Files | ACs |
+|----|------|------|------------|-------|-----|
+| T10 | Play on after a thumb held past the end | claude-code | T9 | `src/audio/`, `PlayerControls` | 11, 15, 17 |
+
+```yaml
+tasks:
+  - id: T10
+    type: claude-code
+    depends_on: [T9]
+    files: [src/audio/player.ts, src/components/PlayerControls.tsx, src/components/PlayerControls.test.tsx, src/components/fakeAudio.ts, e2e/player.spec.ts]
+    summary: hold/letGo so that a drag begun while playing plays on from the released position.
+```
+
 ## Status: APPROVED

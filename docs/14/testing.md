@@ -25,6 +25,10 @@ sends to the output. A 60 s ramp file makes each captured sample say which secon
 | 14 | Names follow the action, the slider carries a time, nothing is announced continuously | Accessible names, `aria-valuetext`, live regions | Pass for the DOM; speech not checked |
 | 15 | Dragging while playing shows the thumb time and jumps once on release; paused drags stay silent, release outside counts, a still press does nothing | Real mouse drag | Pass |
 | 16 | The audio route returns listed audio only, to GET and HEAD only (`..`, encoded, absolute, junction, dot names, non-audio, Windows aliases; POST, PUT, DELETE, PATCH), both servers | Raw HTTP requests | Pass |
+| 17 | A thumb held until the audio runs out plays on from where it is let go (browser); release at the end, without a move, after Pause or Stop, another track or unmount (unit tests) | Real mouse drag | Pass (added at review) |
+
+Added at review round 1: AC4 with a leading slash in the address (unit test, f62e968..c92e5c7 fixes),
+and a download given up before sending starts is not logged (server unit tests).
 
 ### Seen to fail by temporary violation
 
@@ -49,6 +53,7 @@ HEAD handling, also covered by the server unit tests (AC16).
 - T5, 2026-12-30, at c0cc0ce: "Looks and sounds good.  Would there be a way to stop the stutter
   when seeking?"
 - T9, 2026-12-30, at b9d6588: "All looking good"
+- The review round 1 fixes (f62e968, 7491329, c92e5c7): not yet tried by the user.
 - The user's own `.m4a`, `.aac`, `.flac`, `.ogg` and `.opus` files: "Not tried".
 
 ## Gaps

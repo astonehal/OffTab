@@ -13,6 +13,10 @@
 | T7 | claude-code | done | Generated audio fixtures, updated browser tests. 85bba45, ba129c3. Also changed specs outside the task's list (fretboard, highlight, picker, boxes-bfcache); fretboard AC6/AC10 allow more Tab presses; boxes AC16 now expects Play and Stop buttons |
 | T8 | claude-code | done | README. 4d69c72, documentation only |
 | T9 | human | done | 2026-12-30, tried at b9d6588: "All looking good" |
+| T10 | claude-code | done | Review round 1: thumb held past the end plays on (design amendment). f62e968 |
+
+Other review round 1 fixes: leading slash in the address keeps playing (7491329); a download given
+up before it starts is not logged as an error (c92e5c7).
 
 ## Blockers encountered
 

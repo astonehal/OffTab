@@ -77,6 +77,10 @@ disturb it. Its position and duration are available to later features.
 16. (added) Given a request to the new audio route, when it names anything other than an audio file
     that the listing would show (`..`, links, names starting with ".", non-audio files), then no
     file content is returned. Only GET and HEAD are accepted.
+17. (added at review, 2026-12-30) Given a track was playing when the slider drag began, when the
+    audio reaches its end while the thumb is still held, then the button keeps showing "Pause", and
+    releasing after a move plays from the released position (at the very end it stops at 0:00).
+    Releasing without a move leaves it stopped at 0:00.
 
 Notes:
 
