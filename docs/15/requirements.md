@@ -101,4 +101,4 @@ Notes:
    change audible within 200 ms during playback? Recommended: yes. The last one rules out any
    approach that must reprocess the whole track before it can play at a new tempo.
 
-## Status: DRAFT
+## Status: APPROVED
