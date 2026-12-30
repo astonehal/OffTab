@@ -238,3 +238,125 @@ test('issue 14 AC4: leaving releases the timer and listeners, and the sound goes
   expect(listeners).toBe(0);
   expect(context.active).toHaveLength(1);
 });
+
+const pressPointer = (mouseButton = 0) => fireEvent.pointerDown(slider(), { button: mouseButton });
+const releasePointer = () => fireEvent.lostPointerCapture(slider());
+/** fireEvent gives false when the default action, the native step, was prevented. */
+const key = (name: string, modifiers: object = {}) =>
+  fireEvent.keyDown(slider(), { key: name, ...modifiers });
+const offsets = () => context.sources.map((source) => source.offset);
+
+test('issue 14 AC15: a drag moves the thumb and time only, and seeks once on release', async () => {
+  await show();
+  press('Play');
+  pass(10);
+
+  pressPointer();
+  seek(60);
+  seek(90);
+  pass(5);
+
+  expect(slider().value).toBe('90');
+  expect(slider().getAttribute('aria-valuetext')).toBe('1:30 of 3:20');
+  expect(readout('1:30 / 3:20')).not.toBeNull();
+  // The one source from the start still sounds.
+  expect(offsets()).toEqual([0]);
+  expect(context.active).toHaveLength(1);
+
+  releasePointer();
+
+  expect(offsets()).toEqual([0, 90]);
+  expect(context.active.map((source) => source.offset)).toEqual([90]);
+  pass(2);
+  expect(readout('1:31 / 3:20')).not.toBeNull();
+});
+
+test('issue 14 AC15: playback does not move a pressed thumb, and no move means no seek', async () => {
+  await show();
+  press('Play');
+  pass(10);
+  const at = slider().value;
+
+  pressPointer();
+  pass(5);
+  expect(slider().value).toBe(at);
+  releasePointer();
+
+  expect(offsets()).toEqual([0]);
+  expect(readout('0:14 / 3:20')).not.toBeNull();
+});
+
+test('issue 14 AC2: a drag while paused moves the position and stays silent', async () => {
+  await show();
+
+  pressPointer();
+  seek(45);
+  releasePointer();
+
+  expect(readout('0:45 / 3:20')).not.toBeNull();
+  expect(context.sources).toHaveLength(0);
+});
+
+test('issue 14 AC15: only the main mouse button starts a drag', async () => {
+  await show();
+
+  pressPointer(2);
+  seek(45);
+  press('Play');
+
+  // Had a drag started, the seek would still be waiting for a release.
+  expect(offsets()).toEqual([45]);
+});
+
+test('issue 14 AC13: Left and Down go back 5 seconds, Right and Up forward', async () => {
+  await show();
+  seek(60);
+
+  for (const [name, time] of [
+    ['ArrowRight', '1:05'],
+    ['ArrowUp', '1:10'],
+    ['ArrowLeft', '1:05'],
+    ['ArrowDown', '1:00'],
+  ]) {
+    expect(key(name)).toBe(false);
+    expect(readout(`${time} / 3:20`)).not.toBeNull();
+  }
+});
+
+test('issue 14 AC13: an arrow steps from where playback is, not from the last refresh', async () => {
+  await show();
+  press('Play');
+  context.currentTime = 30.02;
+
+  key('ArrowRight');
+
+  expect(context.active[0]?.offset).toBeCloseTo(35, 2);
+});
+
+test('issue 14 AC13: Home, End, paging and Alt with an arrow are left to the browser', async () => {
+  await show();
+  seek(60);
+
+  for (const name of ['Home', 'End', 'PageUp', 'PageDown', 'Tab']) expect(key(name)).toBe(true);
+  for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+    expect(key('ArrowLeft', { [modifier]: true })).toBe(true);
+  }
+  expect(readout('1:00 / 3:20')).not.toBeNull();
+});
+
+test('issue 14 AC15: arrows do nothing during a drag', async () => {
+  await show();
+  press('Play');
+  pressPointer();
+  seek(90);
+
+  expect(key('ArrowRight')).toBe(false);
+
+  expect(slider().value).toBe('90');
+  expect(offsets()).toEqual([0]);
+  releasePointer();
+  expect(offsets()).toEqual([0, 90]);
+  // Positive control: after the release the same key acts.
+  key('ArrowRight');
+  expect(offsets().at(-1)).toBeCloseTo(95, 1);
+});

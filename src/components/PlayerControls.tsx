@@ -1,9 +1,16 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import type { Player } from '../audio/player';
 import { formatTime } from '../lib/formatTime';
 
 /** Often enough for the time and slider to move at least 4 times a second. */
 const REFRESH_MS = 100;
+/** What an arrow key on the slider moves by; Home and End are left to the browser. */
+const ARROW_SECONDS: Partial<Record<string, number>> = {
+  ArrowLeft: -5,
+  ArrowDown: -5,
+  ArrowRight: 5,
+  ArrowUp: 5,
+};
 
 /** The player's buttons, time and seek slider for one track. */
 export function PlayerControls({
@@ -32,9 +39,35 @@ export function PlayerControls({
     };
   }, [player]);
 
+  // While the pointer is down on the slider, the draft stands in for the position: it drives the
+  // thumb and the time, and the audio is sought once, on release, if the thumb was moved.
+  const drag = useRef<{ to: number | null } | null>(null);
+  const [draft, setDraft] = useState<number | null>(null);
+
   const duration = ready ? snapshot.duration : 0;
-  const shown = ready ? position : 0;
+  const shown = ready ? (draft ?? position) : 0;
   const playing = ready && snapshot.state === 'playing';
+
+  function change(seconds: number) {
+    if (!drag.current) return player.seek(seconds);
+    drag.current.to = seconds;
+    setDraft(seconds);
+  }
+
+  function release() {
+    const to = drag.current?.to;
+    drag.current = null;
+    setDraft(null);
+    if (to != null) player.seek(to);
+  }
+
+  function arrow(event: KeyboardEvent) {
+    const step = ARROW_SECONDS[event.key];
+    // With a modifier it is the browser's own shortcut, such as Alt+Left for Back.
+    if (step === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    if (!drag.current) player.seek(player.getPosition() + step);
+  }
 
   return (
     <div className="player">
@@ -60,7 +93,14 @@ export function PlayerControls({
           step="any"
           value={shown}
           disabled={!ready}
-          onChange={(event) => player.seek(Number(event.target.value))}
+          onChange={(event) => change(Number(event.target.value))}
+          onPointerDown={(event) => {
+            if (event.button !== 0) return;
+            drag.current = { to: null };
+            setDraft(shown);
+          }}
+          onLostPointerCapture={release}
+          onKeyDown={arrow}
         />
         {/* Plain text: a live region would read the running time out without end. */}
         <p className="player-time">{`${formatTime(shown)} / ${formatTime(duration)}`}</p>
