@@ -275,12 +275,9 @@ tasks:
     summary: In Chrome or Edge, npm run dev; Library, open a track, Play, listen; drag the slider; Tab to it and use arrows and End; Pause, Stop, Play; go to Library and Review and Back while playing; open another track; reload and press Play; try your own .m4a, .aac, .flac, .ogg and .opus files where you have them. Report anything wrong, including clicks or gaps.
 ```
 
-## Choices for the user
+## Choices made (user, 2026-12-30)
 
-1. **Where the controls go.** Recommended: between the Key/Tempo boxes and the Scale dropdown, so
-   they are visible without scrolling; the fretboard moves down by one row. Alternative: below the
-   fretboard, where "Playback comes later." is now.
-2. **Up/Down arrows on the slider.** Recommended: also 5 seconds, matching Left/Right. Alternative:
-   leave the browser's step of 1% of the track.
+1. The controls go between the Key/Tempo boxes and the Scale dropdown.
+2. Up/Down arrows on the slider also move 5 seconds.
 
-## Status: DRAFT
+## Status: APPROVED
