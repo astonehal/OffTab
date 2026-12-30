@@ -24,7 +24,7 @@ were traced to not waiting for the audio to load and were fixed.
 | Item | Raised | Decider | State |
 |------|--------|---------|-------|
 | Stutter while dragging the slider | T5, 2026-12-30 | user | done (T6, tried in T9) |
-| Real `.m4a`, `.aac`, `.flac`, `.ogg`, `.opus` files: the reply at T9 does not say whether any were tried | T9, 2026-12-30 | user | to confirm at the gate |
+| Real `.m4a`, `.aac`, `.flac`, `.ogg`, `.opus` files: not tried by the user ("Not tried" at the gate); untested | T9, 2026-12-30 | user | owner-accepted |
 | How a screen reader announces the slider while playing (AC14) | design, 2026-12-30 | Phase 4 | not checked |
 
 ## Verification
@@ -38,4 +38,4 @@ were traced to not waiting for the audio to load and were fixed.
 - RESULT step=test:e2e exit=0 (371 passed, 41 skipped)
 - RESULT commit=b9d6588 dirty=0
 
-## Status: DRAFT
+## Status: APPROVED
