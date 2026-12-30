@@ -10,6 +10,7 @@ declare module 'signalsmith-stretch' {
     addBuffers(channels: Float32Array[]): Promise<number>;
     dropBuffers(): Promise<unknown>;
     schedule(change: StretchSchedule): Promise<unknown>;
+    configure(config: { blockMs: number; preset: string }): Promise<unknown>;
     latency(): Promise<number>;
   }
   export default function SignalsmithStretch(context: BaseAudioContext): Promise<StretchNode>;
