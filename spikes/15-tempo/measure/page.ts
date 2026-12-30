@@ -24,8 +24,8 @@ import {
 import * as live from './live.ts';
 import recorderUrl from './recorder.js?url&no-inline';
 
-/** 'signalsmith-cheaper' is the library's other preset, measured offline only. */
-export type Id = EngineId | 'plain' | 'signalsmith-cheaper';
+/** 'signalsmith' is the preset the engine uses; 'signalsmith-default' is measured offline only. */
+export type Id = EngineId | 'plain' | 'signalsmith-default';
 type Offline = Exclude<Id, 'element'>;
 
 function toBuffer(context: BaseAudioContext, data: Stereo): AudioBuffer {
@@ -37,7 +37,7 @@ function toBuffer(context: BaseAudioContext, data: Stereo): AudioBuffer {
 /** Wires an engine's nodes straight to an offline context and renders everything it will play. */
 async function render(id: Offline, data: Stereo, rate: number) {
   const content = data[0].length / SAMPLE_RATE / rate;
-  const node = id === 'signalsmith' || id === 'signalsmith-cheaper';
+  const node = id === 'signalsmith' || id === 'signalsmith-default';
   // Room after the content for the engine's delay.
   const context = new OfflineAudioContext(2, Math.ceil((content + 0.5) * SAMPLE_RATE), SAMPLE_RATE);
   const buffer = toBuffer(context, data);
@@ -54,7 +54,7 @@ async function render(id: Offline, data: Stereo, rate: number) {
   }
   if (node) {
     const stretch = await SignalsmithStretch(context);
-    if (id === 'signalsmith-cheaper') await stretch.configure({ blockMs: 0, preset: 'cheaper' });
+    if (id === 'signalsmith') await stretch.configure({ blockMs: 0, preset: 'cheaper' });
     await stretch.addBuffers(data);
     // As the engine does: the start is scheduled the node's latency ahead.
     start = await stretch.latency();

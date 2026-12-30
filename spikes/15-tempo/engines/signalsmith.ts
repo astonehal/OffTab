@@ -47,6 +47,8 @@ export const createSignalsmithEngine: CreateEngine = (context, output) => {
   const engine: TempoEngine = {
     async load({ buffer }) {
       node = spare.get(context)?.pop() ?? (await SignalsmithStretch(context));
+      // The library's other preset: its default one reads about 0.45 Hz sharp.
+      await node.configure({ blockMs: 0, preset: 'cheaper' });
       await node.dropBuffers();
       const channels = [0, 1].map((c) =>
         buffer.getChannelData(Math.min(c, buffer.numberOfChannels - 1)),

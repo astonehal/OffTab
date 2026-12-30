@@ -259,4 +259,10 @@ step 1 is already done. The files are git-ignored by their audio extension and a
 No BPM is needed: tempo is a percentage of the original. They are full tracks, not 30 s clips, and
 are `.m4a`, so they are only for listening in Chrome or Edge; the measurements use generated audio.
 
+## Amendment 2026-12-30: Signalsmith preset
+
+The default preset reads about 0.45 Hz sharp, which fails the 10 cent limit on low E. Asked which
+setting to hear, the user chose "Switch to cheaper". The engine now uses the library's `cheaper`
+preset; the default is still measured offline, as `signalsmith-default`. No new task or dependency.
+
 ## Status: APPROVED

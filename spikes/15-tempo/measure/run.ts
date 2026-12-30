@@ -51,7 +51,7 @@ async function openPage(browser: Browser, url: string): Promise<Page> {
 const autoplay = ['--autoplay-policy=no-user-gesture-required'];
 
 async function measureCpu(page: Page) {
-  const ids = ['plain', 'signalsmith', 'signalsmith-cheaper', 'soundtouch'] as const;
+  const ids = ['plain', 'signalsmith', 'signalsmith-default', 'soundtouch'] as const;
   const results: Record<string, number> = {};
   const rows: string[][] = [];
   for (const id of ids) {
@@ -98,7 +98,7 @@ async function measurePitch(page: Page) {
   for (const id of [
     'plain',
     'signalsmith',
-    'signalsmith-cheaper',
+    'signalsmith-default',
     'soundtouch',
     'element',
   ] as const) {
