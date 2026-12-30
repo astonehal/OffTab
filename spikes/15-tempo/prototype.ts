@@ -1,25 +1,58 @@
-// The throwaway listening page: three engines shown as A, B and C, scored by ear.
+// The throwaway listening page: three engines shown as A, B and C, scored by ear. With
+// `?compare=preset`, two Signalsmith presets as A and B, with scores of their own.
 
 import { createElementEngine } from './engines/element.ts';
-import { createSignalsmithEngine } from './engines/signalsmith.ts';
+import { createSignalsmithEngine, signalsmithEngine } from './engines/signalsmith.ts';
 import { createSoundTouchEngine } from './engines/soundtouch.ts';
 import type { CreateEngine, EngineId, TempoEngine } from './engines/types.ts';
 import { STEPS, STEP_SECONDS } from './lib/changes.ts';
 
-const ENGINES: Record<EngineId, { name: string; create: CreateEngine }> = {
-  signalsmith: { name: 'Signalsmith Stretch', create: createSignalsmithEngine },
-  soundtouch: { name: 'SoundTouchJS', create: createSoundTouchEngine },
-  element: { name: 'Browser preservesPitch', create: createElementEngine },
+type Choice = EngineId | 'signalsmith-default';
+interface Offered {
+  name: string;
+  create: CreateEngine;
+}
+interface Page {
+  engines: Partial<Record<Choice, Offered>>;
+  /** Tempos a rating is wanted for. The others can still be chosen and scored. */
+  wanted: number[];
+  scoresKey: string;
+  orderKey: string;
+}
+
+const NORMAL: Page = {
+  engines: {
+    signalsmith: { name: 'Signalsmith Stretch', create: createSignalsmithEngine },
+    soundtouch: { name: 'SoundTouchJS', create: createSoundTouchEngine },
+    element: { name: 'Browser preservesPitch', create: createElementEngine },
+  },
+  wanted: [50, 75, 100, 120],
+  scoresKey: 'offtab-spike15',
+  orderKey: 'offtab-spike15-order',
 };
-const IDS = Object.keys(ENGINES) as EngineId[];
+const PRESETS: Page = {
+  engines: {
+    signalsmith: { name: 'Signalsmith Stretch, cheaper preset', create: createSignalsmithEngine },
+    'signalsmith-default': {
+      name: 'Signalsmith Stretch, default preset',
+      create: signalsmithEngine('default'),
+    },
+  },
+  wanted: [50, 75, 120],
+  scoresKey: 'offtab-spike15-preset',
+  orderKey: 'offtab-spike15-preset-order',
+};
+
+const COMPARE = new URLSearchParams(location.search).get('compare') === 'preset';
+const PAGE = COMPARE ? PRESETS : NORMAL;
+const IDS = Object.keys(PAGE.engines) as Choice[];
+const engineOf = (id: Choice) => PAGE.engines[id]!;
 const LETTERS = ['A', 'B', 'C'];
 const TEMPOS = [50, 75, 100, 120];
-
-const SCORES_KEY = 'offtab-spike15';
-const ORDER_KEY = 'offtab-spike15-order';
+const CLIPS = 3;
 
 interface Score {
-  engine: EngineId;
+  engine: Choice;
   clip: string;
   tempo: number;
   score: number | null;
@@ -36,7 +69,7 @@ const say = (id: string, text: string) => (el(id).textContent = text);
 
 function loadScores(): Record<string, Score> {
   try {
-    const stored = JSON.parse(localStorage.getItem(SCORES_KEY) ?? 'null');
+    const stored = JSON.parse(localStorage.getItem(PAGE.scoresKey) ?? 'null');
     if (stored?.version === 1 && typeof stored.scores === 'object' && stored.scores !== null) {
       return stored.scores;
     }
@@ -55,10 +88,14 @@ function save(key: string, value: unknown) {
 }
 
 /** The blind order, kept so that a letter means the same engine after a reload. */
-function engineOrder(): EngineId[] {
+function engineOrder(): Choice[] {
   try {
-    const stored = JSON.parse(localStorage.getItem(ORDER_KEY) ?? 'null');
-    if (Array.isArray(stored) && stored.length === 3 && IDS.every((id) => stored.includes(id))) {
+    const stored = JSON.parse(localStorage.getItem(PAGE.orderKey) ?? 'null');
+    if (
+      Array.isArray(stored) &&
+      stored.length === IDS.length &&
+      IDS.every((id) => stored.includes(id))
+    ) {
       return stored;
     }
   } catch {
@@ -69,7 +106,7 @@ function engineOrder(): EngineId[] {
     const j = Math.floor(Math.random() * (i + 1));
     [order[i], order[j]] = [order[j], order[i]];
   }
-  save(ORDER_KEY, order);
+  save(PAGE.orderKey, order);
   return order;
 }
 
@@ -121,7 +158,7 @@ function render() {
   for (const id of ['transport', 'rating', 'tempos']) el<HTMLFieldSetElement>(id).disabled = !ready;
   [...el('engines').querySelectorAll('button')].forEach((button, i) => {
     button.setAttribute('aria-pressed', String(i === selected));
-    button.textContent = `Engine ${LETTERS[i]}${revealed ? `: ${ENGINES[order[i]].name}` : ''}`;
+    button.textContent = `Engine ${LETTERS[i]}${revealed ? `: ${engineOf(order[i]).name}` : ''}`;
   });
   [...el('tempos').querySelectorAll('button')].forEach((button, i) =>
     button.setAttribute('aria-pressed', String(TEMPOS[i] === tempo)),
@@ -133,9 +170,13 @@ function render() {
     'rating-for',
     file ? `Score: engine ${LETTERS[selected]}, ${file.blob.name}, ${tempo}%` : 'Score',
   );
-  const all = Object.values(scores).filter((s) => s.score);
+  const all = Object.values(scores).filter((s) => s.score && PAGE.wanted.includes(s.tempo));
   const here = all.filter((s) => s.clip === file?.blob.name).length;
-  say('count', `${all.length} ratings in all (36 wanted), ${here} of 12 for this file.`);
+  const perFile = IDS.length * PAGE.wanted.length;
+  say(
+    'count',
+    `${all.length} ratings in all (${CLIPS * perFile} wanted), ${here} of ${perFile} for this file.`,
+  );
   el<HTMLButtonElement>('run').textContent = inRun ? 'Cancel run' : 'Run 20 changes';
 }
 
@@ -164,7 +205,7 @@ async function loadEngine() {
   render();
   if (!context || !file) return;
   const mine = ++loading;
-  const next = ENGINES[order[selected]].create(context, context.destination);
+  const next = engineOf(order[selected]).create(context, context.destination);
   say('status', `Loading engine ${LETTERS[selected]}...`);
   try {
     await next.load(file);
@@ -262,7 +303,7 @@ function record() {
       notes: notes.value,
     };
   }
-  save(SCORES_KEY, { version: 1, scores });
+  save(PAGE.scoresKey, { version: 1, scores });
   render();
 }
 
@@ -274,9 +315,11 @@ function markdown(): string {
         a.engine.localeCompare(b.engine) || a.clip.localeCompare(b.clip) || a.tempo - b.tempo,
     )
     .map((s) =>
-      [ENGINES[s.engine].name, s.clip, `${s.tempo}%`, s.score ?? '', s.notes].map(cell).join(' | '),
+      [engineOf(s.engine).name, s.clip, `${s.tempo}%`, s.score ?? '', s.notes]
+        .map(cell)
+        .join(' | '),
     );
-  const blind = order.map((id, i) => `${LETTERS[i]} = ${ENGINES[id].name}`).join(', ');
+  const blind = order.map((id, i) => `${LETTERS[i]} = ${engineOf(id).name}`).join(', ');
   return [
     `Blind order: ${blind}. Browser: ${navigator.userAgent}`,
     '',
@@ -361,5 +404,7 @@ el('reveal').addEventListener('click', () => {
   render();
 });
 el('copy').addEventListener('click', () => void copyResults());
+
+if (COMPARE) document.querySelector('h1')!.textContent = 'Tempo spike: comparing two settings';
 
 render();
