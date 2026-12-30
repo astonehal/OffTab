@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
@@ -15,5 +16,10 @@ export default defineConfig({
   build: {
     outDir: resolve(here, '../../test-results/spike-15/dist'),
     emptyOutDir: true,
+    rolldownOptions: {
+      input: ['index.html', 'measure.html']
+        .map((page) => resolve(here, page))
+        .filter((page) => existsSync(page)),
+    },
   },
 });

@@ -21,6 +21,7 @@ import {
   sine,
   type Stereo,
 } from '../lib/signals.ts';
+import * as live from './live.ts';
 import recorderUrl from './recorder.js?url&no-inline';
 
 /** 'signalsmith-cheaper' is the library's other preset, measured offline only. */
@@ -203,7 +204,7 @@ async function loadOf(id: EngineId) {
   return seconds;
 }
 
-export const spike = { cpu, pitchOf, durationOf, delayOf, loadOf };
+export const spike = { cpu, pitchOf, durationOf, delayOf, loadOf, ...live };
 
 declare global {
   interface Window {

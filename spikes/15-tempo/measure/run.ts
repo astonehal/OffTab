@@ -7,7 +7,8 @@ import os from 'node:os';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium, type Browser, type Page } from '@playwright/test';
-import { createServer } from 'vite';
+import { build, createServer, preview } from 'vite';
+import { median } from '../lib/analysis.ts';
 import type {} from './page.ts';
 
 const spikeDir = resolve(import.meta.dirname, '..');
@@ -162,6 +163,186 @@ async function measurePitch(page: Page) {
   return { pitch, duration, delay };
 }
 
+const LIVE = ['signalsmith', 'soundtouch', 'element'] as const;
+
+async function measureLive(browser: Browser, page: Page) {
+  const all = ['plain', ...LIVE] as const;
+
+  const play = [];
+  const playRows: string[][] = [];
+  let plain = NaN;
+  for (const id of all) {
+    const r = await page.evaluate((i) => window.spike.playLatency(i), id);
+    if (id === 'plain') plain = r.median;
+    play.push({ id, ...r });
+    playRows.push([
+      id,
+      fixed(r.median),
+      `${fixed(Math.min(...r.runs))} to ${fixed(Math.max(...r.runs))}`,
+      fixed(r.median - plain),
+    ]);
+  }
+  table(
+    'Play latency: play() to first captured sound, ms (median of 5). Fixed delay = the excess over "plain"',
+    ['Engine', 'Median', 'Range', 'Fixed delay'],
+    playRows,
+  );
+
+  const change = [];
+  const changeRows: string[][] = [];
+  for (const id of all) {
+    const cells: string[] = [id];
+    for (const [a, b] of [
+      [1, 0.5],
+      [0.5, 1.2],
+    ]) {
+      const r = await page.evaluate(([i, x, y]) => window.spike.tempoLatency(i, x, y), [
+        id,
+        a,
+        b,
+      ] as const);
+      change.push({ id, from: a, to: b, ...r });
+      const slopes = [0, 1].map((k) => fixed(median(r.slopes.map((s) => s[k])), 2));
+      cells.push(
+        `${fixed(r.median, 0)} (${fixed(Math.min(...r.runs), 0)} to ${fixed(Math.max(...r.runs), 0)}), fitted ${slopes[0]}x then ${slopes[1]}x`,
+      );
+    }
+    changeRows.push(cells);
+  }
+  table(
+    'Tempo-change latency: setRate to the bend in the output timing, ms (median of 5, range)',
+    ['Engine', '100% to 50%', '50% to 120%'],
+    changeRows,
+  );
+
+  const position = [];
+  const positionRows: string[][] = [];
+  for (const [label, id, bias] of [
+    ['control: plain', 'plain', 0],
+    ['control: plain, report biased +60 ms', 'plain', 0.06],
+    ['signalsmith', 'signalsmith', 0],
+    ['soundtouch', 'soundtouch', 0],
+    ['element', 'element', 0],
+  ] as const) {
+    const r = await page.evaluate(([i, b]) => window.spike.positionError(i, b), [
+      id,
+      bias,
+    ] as const);
+    position.push({ label, id, bias, ...r });
+    positionRows.push([
+      label,
+      fixed(r.largest, 0),
+      fixed(r.median, 0),
+      `${r.over50}/${r.markers}`,
+      r.largest <= 50 ? 'pass' : 'FAIL',
+    ]);
+  }
+  table(
+    'Position error over 20 tempo changes with pause and seek, ms (limit 50, excluding 200 ms after each command)',
+    ['Engine', 'Largest', 'Median', 'Markers over 50 ms', 'Verdict'],
+    positionRows,
+  );
+
+  const cdp = await browser.newBrowserCDPSession();
+  const cpuTimes = async () => {
+    const { processInfo } = await cdp.send('SystemInfo.getProcessInfo');
+    const totals: Record<string, number> = {};
+    for (const p of processInfo) totals[p.type] = (totals[p.type] ?? 0) + p.cpuTime;
+    return totals;
+  };
+  const dropouts = [];
+  const dropoutRows: string[][] = [];
+  let baseline = NaN;
+  for (const [label, id, rate, seconds, injected] of [
+    ['control: plain, 20 ms gap injected', 'plain', 1, 6, 0.02],
+    ['plain 100%', 'plain', 1, 60, 0],
+    ['signalsmith 50%', 'signalsmith', 0.5, 60, 0],
+    ['soundtouch 50%', 'soundtouch', 0.5, 60, 0],
+    ['element 50%', 'element', 0.5, 60, 0],
+  ] as const) {
+    await page.evaluate(([i, x, s, g]) => window.spike.startDropouts(i, x, s, g), [
+      id,
+      rate,
+      seconds,
+      injected,
+    ] as const);
+    // From here the run is only playing: loading is not in the CPU figure.
+    const before = await cpuTimes();
+    const started = Date.now();
+    const r = await page.evaluate(() => window.spike.finishDropouts());
+    const after = await cpuTimes();
+    const elapsed = (Date.now() - started) / 1000;
+    const used = Object.fromEntries(
+      Object.keys(after).map((type) => [type, after[type] - (before[type] ?? 0)]),
+    );
+    // Renderer and audio service (a utility process), as a share of one core.
+    const load = (((used.renderer ?? 0) + (used.utility ?? 0)) / elapsed) * 100;
+    if (label === 'plain 100%') baseline = load;
+    dropouts.push({ label, ...r, cpuSeconds: used, load });
+    const number = (n: number | null, digits = 0) => (n === null ? 'n/a' : fixed(n, digits));
+    dropoutRows.push([
+      label,
+      fixed(r.capturedSeconds, 0),
+      number(r.underrunEvents),
+      number(r.underrunMs, 1),
+      `${r.gaps} (${fixed(r.longestGapMs)} ms)`,
+      number(r.soundTouchUnderruns),
+      injected ? '' : `${fixed(load)}% (${fixed(load - baseline)})`,
+    ]);
+  }
+  table(
+    'Dropouts while playing a tone, headed browser, real output device; CPU of renderer and audio service as % of one core (minus plain)',
+    [
+      'Run',
+      'Seconds',
+      'Device underrun events',
+      'Underrun ms',
+      'Gaps over 5 ms (longest)',
+      'SoundTouch short blocks',
+      'Live CPU (minus plain)',
+    ],
+    dropoutRows,
+  );
+  return { play, change, position, dropouts };
+}
+
+/** The pitch check again, against a minified `vite build` of the spike's pages. */
+async function measureBuilt(browser: Browser) {
+  const configFile = resolve(spikeDir, 'vite.config.ts');
+  await build({ configFile, logLevel: 'warn' });
+  const served = await preview({
+    configFile,
+    preview: { port: 5176, strictPort: false },
+    logLevel: 'warn',
+  });
+  try {
+    const page = await openPage(browser, served.resolvedUrls!.local[0]);
+    const results = [];
+    const rows: string[][] = [];
+    for (const id of LIVE) {
+      const cells: string[] = [id];
+      for (const rate of RATES) {
+        const r = await page.evaluate(([i, x]) => window.spike.pitchOf(i, 440, x), [
+          id,
+          rate,
+        ] as const);
+        results.push({ id, rate, ...r });
+        cells.push(`${fixed(r.meanCents)} / ${fixed(r.worstCents)} ${r.pass ? 'pass' : 'FAIL'}`);
+      }
+      rows.push(cells);
+    }
+    table(
+      'Built app: 440 Hz pitch check against the minified vite build, cents mean / worst',
+      ['Engine', ...RATES.map(percent)],
+      rows,
+    );
+    await page.close();
+    return results;
+  } finally {
+    await served.close();
+  }
+}
+
 const server = await createServer({
   configFile: resolve(spikeDir, 'vite.config.ts'),
   // Any free port from 5175 up: the prototype's server may be running.
@@ -190,6 +371,17 @@ try {
   const page = await openPage(browser, url);
   if (wanted('cpu')) save('cpu', await measureCpu(page));
   if (wanted('pitch')) save('pitch', await measurePitch(page));
+  if (wanted('live')) {
+    // Headed, so that audio goes to the real output device.
+    const headed = await chromium.launch({ headless: false, args: autoplay });
+    try {
+      console.log(`\nLive runs: headed Chromium ${headed.version()}`);
+      save('live', await measureLive(headed, await openPage(headed, url)));
+      save('built', await measureBuilt(headed));
+    } finally {
+      await headed.close();
+    }
+  }
 } finally {
   await browser?.close();
   await server.close();
