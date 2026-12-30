@@ -110,4 +110,4 @@ Notes:
    Recommended: yes. Play then starts it again, and repeating belongs to #17.
 4. Should the arrow keys on the seek slider move 5 seconds (AC13)? Recommended: yes.
 
-## Status: DRAFT
+## Status: APPROVED
