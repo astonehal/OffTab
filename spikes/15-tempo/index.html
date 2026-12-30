@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tempo spike: listening page</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        max-width: 42rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      fieldset {
+        margin: 0 0 1rem;
+      }
+      button {
+        font: inherit;
+        padding: 0.25rem 0.75rem;
+      }
+      button[aria-pressed='true'] {
+        font-weight: bold;
+        background: #cde;
+      }
+      #seek,
+      #notes,
+      #results {
+        width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Tempo spike: listening page</h1>
+    <p>
+      <label>Choose audio file <input id="file" type="file" accept="audio/*,.m4a" /></label>
+    </p>
+    <p id="status" role="status">No file chosen.</p>
+
+    <fieldset id="engines">
+      <legend>Engine (blind)</legend>
+    </fieldset>
+    <fieldset id="tempos">
+      <legend>Tempo</legend>
+    </fieldset>
+    <fieldset id="transport">
+      <legend>Playback</legend>
+      <button id="play" type="button">Play</button>
+      <button id="pause" type="button">Pause</button>
+      <button id="stop" type="button">Stop</button>
+      <label>Position <input id="seek" type="range" min="0" max="0" step="0.1" value="0" /></label>
+      <output id="readout">0:00.0 / 0:00.0</output>
+      <p>
+        <button id="run" type="button">Run 20 changes</button>
+        <span id="run-status" role="status"></span>
+      </p>
+    </fieldset>
+
+    <fieldset id="rating">
+      <legend id="rating-for">Score</legend>
+      <label for="score">Score (1 unusable, 3 fine to practise to, 5 no artifact noticed)</label>
+      <select id="score">
+        <option value="">not scored</option>
+        <option>1</option>
+        <option>2</option>
+        <option>3</option>
+        <option>4</option>
+        <option>5</option>
+      </select>
+      <label for="notes">Artifacts heard (smeared hits, warble, echo)</label>
+      <input id="notes" type="text" />
+      <p id="count"></p>
+    </fieldset>
+
+    <p>
+      <button id="reveal" type="button">Reveal engines</button>
+      <button id="copy" type="button">Copy results (names the engines)</button>
+    </p>
+    <p id="message" role="status"></p>
+    <textarea id="results" aria-label="Results as markdown" rows="10" readonly hidden></textarea>
+    <script type="module" src="./prototype.ts"></script>
+  </body>
+</html>
