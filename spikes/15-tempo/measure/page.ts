@@ -10,6 +10,7 @@ import {
 } from '../engines/soundtouch.ts';
 import type { EngineId, TempoEngine } from '../engines/types.ts';
 import {
+  burstSpan,
   findMarkers,
   median,
   onsetIndex,
@@ -173,17 +174,17 @@ const pitchOf = async (id: Id, hz: number, rate: number) =>
   pitch(await samplesOf(id, sine(hz, 4), rate), SAMPLE_RATE, hz);
 
 /**
- * First to last marker of 30 s of markers against the input spacing divided by `judgedAt`, and how
- * many markers were found.
+ * First to last main burst of 30 s of markers against the input spacing divided by `judgedAt`, and
+ * how many bursts were found.
  */
 async function durationOf(id: Id, rate: number, judgedAt = rate) {
   const seconds = 30;
   const expected = Math.floor((seconds - MARKER_LENGTH) / MARKER_SPACING) + 1;
   const samples = await samplesOf(id, markers(seconds), rate);
   const found = findMarkers(samples, SAMPLE_RATE, id === 'plain' ? () => rate : undefined);
-  const span = (found.at(-1)?.time ?? NaN) - (found[0]?.time ?? NaN);
+  const span = burstSpan(found);
   const wanted = (markerTime(expected - 1) - markerTime(0)) / judgedAt;
-  return { percent: ((span - wanted) / wanted) * 100, found: found.length, expected };
+  return { percent: ((span.seconds - wanted) / wanted) * 100, found: span.bursts, expected };
 }
 
 /** Fainter copies of the bursts in 20 s of markers: how many, how far off and how strong. */

@@ -200,6 +200,18 @@ export function splitCopies(found: Marker[]) {
   return { main, copies };
 }
 
+/**
+ * First to last burst, by the strongest piece of each, and how many bursts: a faint copy ahead of
+ * the first or behind the last does not stretch the span.
+ */
+export function burstSpan(found: Marker[]) {
+  const { main } = splitCopies(found);
+  return {
+    seconds: (main.at(-1)?.time ?? NaN) - (main[0]?.time ?? NaN),
+    bursts: main.length,
+  };
+}
+
 /** The original time of the marker with this index that is nearest to `position`. */
 export function originalNear(index: number, position: number): number {
   const cycle = MARKER_HZ.length * MARKER_SPACING;

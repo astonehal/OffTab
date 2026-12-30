@@ -138,7 +138,7 @@ async function measurePitch(page: Page) {
   const wrong = await page.evaluate(() => window.spike.durationOf('plain', 1, 0.75));
   durationRows.push(['control: plain at 100%, judged as 75%', '', cell(wrong), '', '']);
   table(
-    'Duration: first to last marker of 30 s against input spacing / tempo (limit 1%), markers found',
+    'Duration: first to last burst of 30 s of markers, by the main piece of each, against input spacing / tempo (limit 1%), bursts found',
     ['Engine', ...RATES.map(percent)],
     durationRows,
   );
