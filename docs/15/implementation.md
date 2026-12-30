@@ -23,7 +23,7 @@
 | Item | Raised | Decider | State |
 |------|--------|---------|-------|
 | Signalsmith preset to hear | T6, 2026-12-30 | user | done |
-| Low E at 50% misses the 10 cent limit (19 cents) | T6, 2026-12-30 | user | open |
+| Low E at 50% misses the 10 cent limit (19 cents) | T6, 2026-12-30 | user | owner-accepted |
 | Cause of the crackling at 50% and 75% | T7, 2026-12-30 | #16 | done: recorded as the main risk in `findings.md` |
 
 ## Verification
@@ -43,4 +43,4 @@ Also checked: nothing in `src/`, `server/` or `e2e/` refers to `spikes`; root `p
 file are unchanged; no audio file or track title is tracked by git; the app's dev server started with
 the spike's packages absent.
 
-## Status: DRAFT
+## Status: APPROVED
