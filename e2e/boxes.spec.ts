@@ -1,6 +1,6 @@
 import { expect, test as base, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { libraryUrl, practiceUrl } from '../src/lib/trackPath';
-import { sidecar, trackFolder } from './trackFixtures';
+import { audioReady, sidecar, trackFolder } from './trackFixtures';
 
 // Every test fails on console errors and uncaught page errors. A test that breaks a request on
 // purpose pushes the messages it expects.
@@ -131,6 +131,7 @@ async function openTrack(page: Page, testInfo: TestInfo, tonic: string, scale?: 
   await page.goto(libraryUrl(folder.name));
   await trackLink(page, 'song').click();
   await expect(neck(page)).toBeVisible();
+  await audioReady(page);
   if (scale) await picker(page).selectOption({ label: scale });
   return folder;
 }
@@ -185,6 +186,7 @@ function readNeck(page: Page) {
 const literal = (text: string) => text.replace(/[()]/g, '\\$&');
 
 async function expectBox(page: Page, scale: ScaleName, anchor: number, text: string) {
+  await audioReady(page);
   await expect(status(page)).toHaveText(text);
   await expect(neck(page)).toHaveAccessibleName(new RegExp(`root \\S+\\. ${literal(text)}$`));
   expect(await readNeck(page)).toEqual(split(allDots(scale), anchor));
@@ -195,6 +197,7 @@ const expectAm = (page: Page, index: number) =>
 
 /** The full neck: every dot at full strength and no position controls. */
 async function expectFullNeck(page: Page, scale: ScaleName) {
+  await audioReady(page);
   await expect(viewRadio(page, 'Full neck')).toBeChecked();
   await expect(status(page)).toHaveText('');
   await expect(lower(page)).toHaveCount(0);
@@ -465,6 +468,7 @@ for (const { tonic, mode, pitch } of [
     test.slow();
     const folder = writeTracks(testInfo, [['song', tonic, mode]]);
     await page.goto(practiceUrl(`${folder.name}/song.mp3`));
+    await audioReady(page);
     await viewPart(page, 'One position').click();
     const offered = await picker(page).locator('option').allTextContents();
 
@@ -1000,6 +1004,8 @@ const outline = (target: Locator) =>
 /** The ring is painted, not clipped away: amber on all four sides, outside the control. */
 async function expectPaintedRing(page: Page, target: Locator) {
   expect(await outline(target)).toBe(RING);
+  // The picture is of the window only, and the ring needs room around the control.
+  await target.evaluate((element) => element.scrollIntoView({ block: 'center' }));
   const box = (await target.boundingBox())!;
   const picture = (await page.screenshot()).toString('base64');
   const painted = await page.evaluate(
@@ -1031,6 +1037,7 @@ for (const width of [1024, 360]) {
     await page.setViewportSize({ width, height: 900 });
     const folder = writeTracks(testInfo, [['song', 'A', 'minor']]);
     await page.goto(practiceUrl(`${folder.name}/song.mp3`));
+    await audioReady(page);
     await picker(page).selectOption({ label: AM });
     await page.addStyleTag({ content: '* { transition: none !important }' });
 
@@ -1119,7 +1126,7 @@ test('issue 13 AC16: a screen reader meets "View", both named buttons and one an
     `Guitar fretboard, 6 strings, 22 frets, right-handed, showing ${AM}: A, C, D, E, G; root A${text}`;
   expect(await tree()).toEqual({
     options: ['Full neck: true', 'One position: false'],
-    buttons: [],
+    buttons: ['Play', 'Stop'],
     live: 1,
     neck: name(''),
   });
@@ -1134,7 +1141,7 @@ test('issue 13 AC16: a screen reader meets "View", both named buttons and one an
   await expectOnce('Position 1 (E shape), frets 5-8');
   expect(await tree()).toEqual({
     options: ['Full neck: false', 'One position: true'],
-    buttons: ['Lower position', 'Higher position'],
+    buttons: ['Play', 'Stop', 'Lower position', 'Higher position'],
     live: 1,
     neck: name('. Position 1 (E shape), frets 5-8'),
   });
@@ -1449,6 +1456,8 @@ test('issue 13 AC18: on a neck too short for any box, position 1 notes that exis
 
 /** WCAG 2 contrast between the commonest colour in a picture of `clip` and its strongest other. */
 async function paintedContrast(page: Page, target: Locator, insetX = 0, insetY = 0) {
+  // The picture is of the window only. Nothing moves when the target is already in it.
+  await target.scrollIntoViewIfNeeded();
   const box = (await target.boundingBox())!;
   const clip = {
     x: box.x + insetX,

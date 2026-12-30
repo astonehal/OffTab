@@ -4,7 +4,7 @@ import { findPositions } from '../src/lib/theory/fretboard';
 import { formatNote } from '../src/lib/theory/note';
 import { SCALES, scaleNotes } from '../src/lib/theory/scale';
 import { libraryUrl } from '../src/lib/trackPath';
-import { sidecar, trackFolder } from './trackFixtures';
+import { audioReady, sidecar, trackFolder } from './trackFixtures';
 
 // Every test fails on console errors and uncaught page errors.
 const test = base.extend<{ noErrors: void }>({
@@ -82,6 +82,7 @@ async function openTrack(page: Page, testInfo: TestInfo, tonic: string, mode: st
   await page.goto(libraryUrl(folder.name));
   await page.getByRole('link', { name: new RegExp(`${name}\\.mp3`) }).click();
   await expect(neck(page)).toBeVisible();
+  await audioReady(page);
 }
 
 const devOnly = (testInfo: TestInfo) =>

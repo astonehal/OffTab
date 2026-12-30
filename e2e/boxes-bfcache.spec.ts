@@ -1,6 +1,6 @@
 import { expect, test as base } from '@playwright/test';
 import { libraryUrl } from '../src/lib/trackPath';
-import { sidecar, trackFolder } from './trackFixtures';
+import { audioReady, sidecar, trackFolder } from './trackFixtures';
 
 // Every test fails on console errors and uncaught page errors.
 const test = base.extend<{ noErrors: void }>({
@@ -31,6 +31,7 @@ test('issue 13 AC11 AC12: Back from another site shows one position as left, and
   folder.write('song.json', sidecar('A', 'minor', 96));
   await page.goto(libraryUrl(folder.name));
   await page.getByRole('link', { name: /song\.mp3/ }).click();
+  await audioReady(page);
   const neck = page.getByRole('img', { name: /^Guitar fretboard/ });
   const status = page.getByRole('status');
   const higher = page.getByRole('button', { name: 'Higher position' });
@@ -57,6 +58,7 @@ test('issue 13 AC11 AC12: Back from another site shows one position as left, and
   await expect(status).toHaveText('Position 3 (C shape), frets 9-13');
 
   await page.reload();
+  await audioReady(page);
   await expect(page.getByRole('radio', { name: 'Full neck' })).toBeChecked();
   await expect(status).toHaveText('');
   await expect(higher).toHaveCount(0);
