@@ -240,6 +240,22 @@ export function intersection(a: Line, b: Line): number {
   return (b.intercept - a.intercept) / (a.slope - b.slope);
 }
 
+/**
+ * When the output's timing bent to a new tempo, in ms after `command`: where the lines through the
+ * main bursts before and after it meet. Faint copies are left out, as they would tilt the lines.
+ * `from` is the time of the first sample on the clock that `command` was read from.
+ */
+export function tempoBend(found: Marker[], from: number, command: number) {
+  const points = unwrap(splitCopies(found).main).map((p): [number, number] => [
+    from + p.time - command,
+    p.original,
+  ]);
+  const old = fitLine(points.filter(([t]) => t >= -2 && t < -0.03));
+  const next = fitLine(points.filter(([t]) => t >= 0.4 && t < 2.4));
+  const slopes: [number, number] = [old.slope, next.slope];
+  return { ms: intersection(old, next) * 1000, slopes };
+}
+
 export function median(values: number[]): number {
   if (values.length === 0 || values.some(Number.isNaN)) return NaN;
   const sorted = [...values].sort((a, b) => a - b);

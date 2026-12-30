@@ -5,14 +5,12 @@ import { advance, clamp, Timeline } from '../engines/timeline.ts';
 import type { EngineId, TempoEngine } from '../engines/types.ts';
 import {
   findMarkers,
-  fitLine,
   gaps,
-  intersection,
   median,
   onsetIndex,
   originalNear,
-  unwrap,
   splitCopies,
+  tempoBend,
 } from '../lib/analysis.ts';
 import { STEPS, STEP_SECONDS } from '../lib/changes.ts';
 import { markers, SAMPLE_RATE, sine } from '../lib/signals.ts';
@@ -131,14 +129,9 @@ export async function tempoLatency(id: LiveId, before: number, after: number) {
     await sleep(3);
     const { samples, from } = await s.close();
     const scale = id === 'plain' ? (t: number) => (from + t < command ? before : after) : undefined;
-    const points = unwrap(findMarkers(samples, SAMPLE_RATE, scale)).map((p): [number, number] => [
-      from + p.time - command,
-      p.original,
-    ]);
-    const old = fitLine(points.filter(([t]) => t >= -2 && t < -0.03));
-    const next = fitLine(points.filter(([t]) => t >= 0.4 && t < 2.4));
-    runs.push(intersection(old, next) * 1000);
-    slopes.push([old.slope, next.slope]);
+    const bend = tempoBend(findMarkers(samples, SAMPLE_RATE, scale), from, command);
+    runs.push(bend.ms);
+    slopes.push(bend.slopes);
   }
   return { median: median(runs), runs, slopes };
 }
