@@ -18,17 +18,32 @@ export function rms(samples: Float32Array): number {
   return Math.sqrt(sum / samples.length);
 }
 
-/** Frequency from the interpolated positive-going zero crossings. */
+/** A crossing counts only once the signal has swung this far, as a part of the tone's amplitude. */
+const HYSTERESIS = 0.1;
+
+/**
+ * Frequency from the interpolated positive-going zero crossings. A crossing counts only after the
+ * signal has been below -h and then reaches +h, so that a small spike near zero does not add one.
+ */
 export function frequency(samples: Float32Array, sampleRate: number): number {
+  // The peak of a sine with this RMS: one spike hardly moves it, unlike the largest sample.
+  const h = HYSTERESIS * Math.SQRT2 * rms(samples);
+  let armed = false;
+  let crossing = NaN;
   let first = NaN;
   let last = NaN;
   let count = 0;
   for (let i = 1; i < samples.length; i++) {
+    if (samples[i] < -h) armed = true;
+    if (!armed) continue;
     if (samples[i - 1] < 0 && samples[i] >= 0) {
-      const at = i - 1 + samples[i - 1] / (samples[i - 1] - samples[i]);
-      if (count === 0) first = at;
-      last = at;
+      crossing = i - 1 + samples[i - 1] / (samples[i - 1] - samples[i]);
+    }
+    if (samples[i] > h) {
+      if (count === 0) first = crossing;
+      last = crossing;
       count++;
+      armed = false;
     }
   }
   return count < 2 ? NaN : ((count - 1) * sampleRate) / (last - first);
