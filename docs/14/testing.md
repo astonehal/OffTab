@@ -70,6 +70,9 @@ HEAD handling, also covered by the server unit tests (AC16).
 - Back/forward cache restore with the player loaded, and touch or pen dragging: not tested.
 - Timing limits were measured to DOM updates, not painted frames.
 
+Accepted by the user at the testing gate, 2026-12-30: the on-screen lag, the reload on Library or
+Review, and the unchecked screen reader speech.
+
 ## Verification
 
 `verify.sh` at cdd757e, clean tree (run again by the orchestrator):
@@ -83,4 +86,4 @@ HEAD handling, also covered by the server unit tests (AC16).
 
 `player.spec.ts --repeat-each=3` at cdd757e: 194 passed (the tester's run).
 
-## Status: DRAFT
+## Status: APPROVED
