@@ -77,7 +77,8 @@ export function pitch(
   let worstCents = 0;
   for (let at = from; at + window <= to; at += window) {
     const c = cents(frequency(samples.subarray(at, at + window), sampleRate), reference);
-    if (!(Math.abs(c) <= Math.abs(worstCents))) worstCents = c;
+    // A window with no frequency stays the worst: no later number is compared greater than NaN.
+    if (Number.isNaN(c) || Math.abs(c) > Math.abs(worstCents)) worstCents = c;
   }
   const pass =
     Math.abs(meanCents) <= PITCH_LIMIT_CENTS && Math.abs(worstCents) <= PITCH_LIMIT_CENTS;
