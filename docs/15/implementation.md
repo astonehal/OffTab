@@ -24,7 +24,7 @@
 |------|--------|---------|-------|
 | Signalsmith preset to hear | T6, 2026-12-30 | user | done |
 | Low E misses the 10 cent limit with the default preset (16 cents at 50%) | review round 1 | user | owner-accepted |
-| Crackling heard with `cheaper` | T7, 2026-12-30 | user | done: the preset's clicks; default chosen |
+| Crackling heard with `cheaper` | T7, 2026-12-30 | user | done: probably the preset's clicks (not proven); default chosen |
 | Output can exceed full scale | review round 1 | #16 | done: recorded as a risk in `findings.md` |
 
 ## Verification

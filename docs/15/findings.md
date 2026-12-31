@@ -35,7 +35,8 @@ Risks, and what #16 should do:
 Why not the others:
 
 - **Signalsmith `cheaper`:** clicks at 50% (53 a second on the click test) and 75% (14 a second),
-  which the listener heard as crackling.
+  which is probably what the listener heard as
+  crackling.
 - **Browser `preservesPitch`:** warble and smeared drum hits when slowed (1.3 average at 50%, 2.0 at
   75%), and gaps and clicks in the 20-change run. It also has no range looping.
 - **SoundTouch:** the lowest scores, warble at every changed tempo and gaps in the 20-change run. It
@@ -97,7 +98,9 @@ play, pause, seek, stop and end of track behaved.
 
 ### Second test: the two Signalsmith presets
 
-By the user, 2026-12-30, blind, after the review found the clicks. Clips 1 and 2 only (16 ratings;
+By the user, 2026-12-30, after the review found the clicks. The letters hid which preset was which,
+but the listener had been told that `cheaper` clicks when slowed and that the default plays low
+notes sharp, so a crackle or a sour note could give the preset away. Clips 1 and 2 only (16 ratings;
 clip 3 was not rated).
 
 | Preset | Clip | 50% | 75% | 100% | 120% | Heard |
@@ -170,7 +173,7 @@ was not tried.
 Reproduce with `npm --prefix spikes/15-tempo ci` then `npm --prefix spikes/15-tempo run measure`
 (see `spikes/15-tempo/README.md`). All audio is generated. "signalsmith" is the default preset.
 The tables are from the full run at commit `8434697`, except CPU and load, from `--only=cpu` at the
-same commit, rerun because the full run's CPU figures were two to three times higher.
+same commit, rerun because the full run's CPU figures were up to about three times higher.
 
 #### Machine
 
