@@ -124,7 +124,7 @@ clip 3 was not rated).
 | Position error (50 ms) | pass: 2 ms | pass: 10 ms | pass: 33 ms |
 | Duration (within 1%) | pass | pass | pass |
 | Pitch, 440 and 1318.5 Hz (10 cents) | pass | pass | pass |
-| Pitch, 82.4 Hz, low E (10 cents) | **fail**: 15.9 cents at 50%, 10.5 at 75%; 100% and 120% are within (worst window 10.3 at 100% fails) | **fail**: about 11 cents at 50% and 75% | pass |
+| Pitch, 82.4 Hz, low E (10 cents) | **fail** at 50% (15.9 cents), 75% (10.5) and 100% (worst window 10.3); 120% passes | **fail**: about 11 cents at 50% and 75% | pass |
 
 ### Missed thresholds of the recommended approach
 
