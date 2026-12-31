@@ -51,7 +51,7 @@ async function openPage(browser: Browser, url: string): Promise<Page> {
 const autoplay = ['--autoplay-policy=no-user-gesture-required'];
 
 async function measureCpu(page: Page) {
-  const ids = ['plain', 'signalsmith', 'signalsmith-default', 'soundtouch'] as const;
+  const ids = ['plain', 'signalsmith', 'signalsmith-cheaper', 'soundtouch'] as const;
   const results: Record<string, number> = {};
   const rows: string[][] = [];
   for (const id of ids) {
@@ -98,7 +98,7 @@ async function measurePitch(page: Page) {
   for (const id of [
     'plain',
     'signalsmith',
-    'signalsmith-default',
+    'signalsmith-cheaper',
     'soundtouch',
     'element',
   ] as const) {
@@ -166,7 +166,7 @@ async function measurePitch(page: Page) {
 async function measureCopies(page: Page) {
   const results = [];
   const rows: string[][] = [];
-  for (const id of ['plain', 'signalsmith', 'signalsmith-default', 'soundtouch'] as const) {
+  for (const id of ['plain', 'signalsmith', 'signalsmith-cheaper', 'soundtouch'] as const) {
     const cells: string[] = [id];
     for (const rate of RATES) {
       const r = await page.evaluate(([i, x]) => window.spike.copiesOf(i, x), [id, rate] as const);
@@ -189,7 +189,7 @@ async function measureCopies(page: Page) {
 
 /** Added high-frequency energy and clicks, and output beyond full scale. All offline. */
 async function measureClicks(page: Page) {
-  const ids = ['plain', 'signalsmith', 'signalsmith-default', 'soundtouch'] as const;
+  const ids = ['plain', 'signalsmith', 'signalsmith-cheaper', 'soundtouch'] as const;
   const clickResults: object[] = [];
   const clickRows: string[][] = [];
   const clickCell = async (id: (typeof ids)[number], rate: number, injected = 0) => {

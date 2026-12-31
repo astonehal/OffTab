@@ -30,9 +30,13 @@ const NORMAL: Page = {
   scoresKey: 'offtab-spike15',
   orderKey: 'offtab-spike15-order',
 };
+// The ids are what stored scores are kept under: here 'signalsmith' stays the `cheaper` preset.
 const PRESETS: Page = {
   engines: {
-    signalsmith: { name: 'Signalsmith Stretch, cheaper preset', create: createSignalsmithEngine },
+    signalsmith: {
+      name: 'Signalsmith Stretch, cheaper preset',
+      create: signalsmithEngine('cheaper'),
+    },
     'signalsmith-default': {
       name: 'Signalsmith Stretch, default preset',
       create: signalsmithEngine('default'),

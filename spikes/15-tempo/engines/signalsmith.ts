@@ -112,5 +112,8 @@ export const signalsmithEngine =
     return engine;
   };
 
-/** The library's other preset: its default one reads about 0.45 Hz sharp. */
-export const createSignalsmithEngine = signalsmithEngine('cheaper');
+/**
+ * The default preset, chosen by ear: `cheaper` crackles at slow tempos. It reads about 0.45 Hz
+ * sharp, which is over the 10 cent limit on low notes.
+ */
+export const createSignalsmithEngine = signalsmithEngine('default');

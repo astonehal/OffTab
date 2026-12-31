@@ -43,6 +43,9 @@ or C, press Play and try 50%, 75%, 100% and 120%. A score and a note belong to t
 tempo shown above them, and are kept in the browser's `localStorage`. "Run 20 changes" plays a
 scripted session of tempo changes, pauses and seeks. "Copy results" gives a markdown table.
 
+Signalsmith uses its default preset here and in the measurements, where `signalsmith-cheaper`
+(offline only) is the other one.
+
 `http://127.0.0.1:5175/?compare=preset` compares Signalsmith's two presets, `cheaper` and the
 default, blind as A and B. It has its own scores and order, so those of the page above are neither
 shown nor changed. It wants 18 ratings: three files at 50%, 75% and 120% (100% can be chosen too).
