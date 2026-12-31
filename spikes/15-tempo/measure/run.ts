@@ -156,7 +156,7 @@ async function measurePitch(page: Page) {
     delayRows.push(cells);
   }
   table(
-    'Fixed delay, offline: ms the markers lag their ideal time, median (range), first onset. Signalsmith is measured from its scheduled start',
+    'Fixed delay, offline: ms the main bursts lag their ideal time, median (range), first onset. Signalsmith is measured from its scheduled start',
     ['Engine', ...RATES.map(percent)],
     delayRows,
   );

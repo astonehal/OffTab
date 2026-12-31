@@ -201,11 +201,11 @@ async function copiesOf(id: Offline, rate: number) {
   return { bursts: main.length, ...copySummary(copies) };
 }
 
-/** How far the output lags the ideal timing, offline: median over the markers, and the onset. */
+/** How far the output lags the ideal timing, offline: over the main bursts, and the first onset. */
 async function delayOf(id: Offline, rate: number) {
   const { samples, start } = await render(id, markers(20), rate);
   const found = findMarkers(samples, SAMPLE_RATE, id === 'plain' ? () => rate : undefined);
-  const lags = unwrap(found).map((p) => p.time - start - p.original / rate);
+  const lags = unwrap(splitCopies(found).main).map((p) => p.time - start - p.original / rate);
   return {
     median: median(lags),
     min: Math.min(...lags),
