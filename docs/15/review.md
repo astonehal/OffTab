@@ -48,4 +48,4 @@ RESULT step=test:e2e exit=0    (439 passed)
 RESULT commit=9b104d3 dirty=0
 ```
 
-## Status: DRAFT
+## Status: APPROVED
