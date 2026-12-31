@@ -113,7 +113,7 @@ export const signalsmithEngine =
   };
 
 /**
- * The default preset, chosen by ear: `cheaper` crackles at slow tempos. It reads about 0.45 Hz
+ * The default preset, chosen by ear: `cheaper` crackles at slow tempos. It reads 0.4-0.7 Hz
  * sharp, which is over the 10 cent limit on low notes.
  */
 export const createSignalsmithEngine = signalsmithEngine('default');
