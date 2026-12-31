@@ -272,4 +272,11 @@ bursts in the wrong place. `measure` now also counts those copies (`--only=echo`
 position error for the strongest piece of each burst beside the raw figure (`--only=position` runs
 that test alone). The raw figure and its limit are unchanged.
 
+## Amendment 2026-12-31: default preset after review
+
+Review showed that the `cheaper` preset adds clicks and that its low E miss was a counting fault.
+Offered a blind comparison, the user rated both and chose "Default". The engine uses the default
+preset again; `cheaper` is measured offline as `signalsmith-cheaper`. Also added: a silent click and
+peak test (`measure -- --only=clicks`) and the comparison page at `?compare=preset`.
+
 ## Status: APPROVED

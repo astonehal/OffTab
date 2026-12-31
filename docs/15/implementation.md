@@ -5,11 +5,11 @@
 | ID | Type | Result | Notes |
 |----|------|--------|-------|
 | T1 | claude-code | done | Spike scaffold, packages, `optimizeDeps` line, signals and analysis; `144a060`. No TDD (spike) |
-| T2 | claude-code | done | Three engines; `27c5895`. Signalsmith switched to the `cheaper` preset at the user's choice; `2ab13d8` |
+| T2 | claude-code | done | Three engines; `27c5895`. Signalsmith preset: `cheaper` (`2ab13d8`), then default after review (`e02e909`), both at the user's choice |
 | T3 | claude-code | done | Measure runner; `799d872` |
 | T4 | claude-code | done | Latency, position, dropouts, built app; `d29abbe`. Echo count and main-burst error; `c728e32` |
 | T5 | claude-code | done | Listening page and README; `79a6422`. Screenshot checked by Claude, not shown to the user before they used the page |
-| T6 | claude-code | done | `docs/15/findings.md`; `8a9cfbd`, final `08b9a4c` |
+| T6 | claude-code | done | `docs/15/findings.md`; `8a9cfbd`, rewritten after review |
 | T7 | human | done | 2026-12-30, at `2ab13d8`, Chrome 159: 36 ratings on three of the user's tracks, pasted into the chat. Pitch held and controls behaved for Signalsmith: "Yes, both fine" |
 
 ## Blockers encountered
@@ -23,8 +23,9 @@
 | Item | Raised | Decider | State |
 |------|--------|---------|-------|
 | Signalsmith preset to hear | T6, 2026-12-30 | user | done |
-| Low E at 50% misses the 10 cent limit (19 cents) | T6, 2026-12-30 | user | owner-accepted |
-| Cause of the crackling at 50% and 75% | T7, 2026-12-30 | #16 | done: recorded as the main risk in `findings.md` |
+| Low E misses the 10 cent limit with the default preset (16 cents at 50%) | review round 1 | user | owner-accepted |
+| Crackling heard with `cheaper` | T7, 2026-12-30 | user | done: the preset's clicks; default chosen |
+| Output can exceed full scale | review round 1 | #16 | done: recorded as a risk in `findings.md` |
 
 ## Verification
 
