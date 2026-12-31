@@ -76,7 +76,7 @@ Load only the reference file for the active phase.
 A `DRAFT` file is edited with the user's feedback, not regenerated.
 
 **Spike issues** (title or body says research, spike or evaluate) run the same six phases, with
-the changes listed under "Spikes" in the phase 2 and 3 references.
+the changes listed for spikes in the phase 2, 3 and 4 references.
 
 ## Step 3: Approval gate (every phase)
 
@@ -153,6 +153,8 @@ when done. Never stop a process you did not start: if port 5173 is taken, it is 
 user's own server, so use it, or start yours with
 `npm run dev -- --port <port> --strictPort --bypass-lock` (Vite refuses a second dev server for
 the project without that last flag).
+Before a run that plays sound, opens a window or needs the machine idle, tell the user, and say
+how long it takes if known.
 
 ## Pausing
 
