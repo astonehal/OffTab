@@ -29,6 +29,9 @@ result.
   cases in Chromium by importing the module from the dev server. If the app does not import it
   yet, skip the built-app project with a stated reason.
 - List under Gaps what no user action reaches, and which issue will connect it.
+- Spike: skip steps 1 to 3 and 5, and the repeat runs in step 4; no new specs. Map each AC to the
+  measure command (with its controls), `findings.md` or the user's own test, and rerun at least one
+  comparison from a fresh clone.
 
 ## Browser facts
 

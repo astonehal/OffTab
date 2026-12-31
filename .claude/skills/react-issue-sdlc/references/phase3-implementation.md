@@ -82,6 +82,11 @@ No TDD in `spikes/`. Each comparison must be re-runnable by one documented comma
 numbers in `findings.md` come from those runs. Production code from the recommendation belongs
 to the follow-up issue.
 
+Before reporting a missed threshold or an odd figure (such as one window far from the mean), or
+asking the user to choose because of it, confirm it by a second method, such as inspecting the
+captured signal; until then call it "unconfirmed". A flaw the user reports that no measure shows
+gets a measure, with a control that must fail, before the recommendation is written.
+
 ## Template
 
 ```markdown

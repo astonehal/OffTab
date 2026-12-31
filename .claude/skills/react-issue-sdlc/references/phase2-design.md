@@ -86,6 +86,9 @@ questions, the candidates, the sample inputs, the measures and a time box. Code 
 `spikes/<n>-<name>/`. Real guitar samples come from the user (a `human` task) and are not
 committed.
 
+Each measure has controls: a known-right input, a known-wrong one, and a right one carrying a flaw a
+candidate could add (a click, an echo, a silent stretch).
+
 ## Changes after approval
 
 If implementation needs something the design did not allow, add a dated `## Amendment`
