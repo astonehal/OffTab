@@ -20,17 +20,17 @@ Paths are under `.claude/skills/react-issue-sdlc/`.
 
 | # | File | Change | Rationale | Disposition |
 |---|------|--------|-----------|-------------|
-| 1 | `references/phase2-design.md`, Spikes | Each measure has controls: a known-right input, a known-wrong one, and a right one carrying a flaw a candidate could add (a click, an echo, a silent stretch) | Clean controls passed while measures were wrong | |
-| 2 | `references/phase3-implementation.md`, Spikes | Confirm a missed threshold or odd figure by a second method before reporting it or asking the user to choose because of it; until then call it "unconfirmed" | The false 19 cent miss reached the user | |
-| 3 | `references/phase3-implementation.md`, Spikes | A flaw the user reports that no measure shows gets a measure, with a control that must fail, before the recommendation is written | The crackling was not measured until review | |
-| 4 | `SKILL.md`, Running servers | Before a run that plays sound, opens a window or needs the machine idle, tell the user, and say how long it takes if known | Sound played without warning | |
-| 5 | `references/phase4-testing.md`, Issues with no UI; `SKILL.md`, Spike issues | A spike writes no new specs: map each AC to the measure command, `findings.md` or the user's own test, and rerun one comparison from a fresh clone | The next spike need not improvise | |
+| 1 | `references/phase2-design.md`, Spikes | Each measure has controls: a known-right input, a known-wrong one, and a right one carrying a flaw a candidate could add (a click, an echo, a silent stretch) | Clean controls passed while measures were wrong | applied |
+| 2 | `references/phase3-implementation.md`, Spikes | Confirm a missed threshold or odd figure by a second method before reporting it or asking the user to choose because of it; until then call it "unconfirmed" | The false 19 cent miss reached the user | applied |
+| 3 | `references/phase3-implementation.md`, Spikes | A flaw the user reports that no measure shows gets a measure, with a control that must fail, before the recommendation is written | The crackling was not measured until review | applied |
+| 4 | `SKILL.md`, Running servers | Before a run that plays sound, opens a window or needs the machine idle, tell the user, and say how long it takes if known | Sound played without warning | applied |
+| 5 | `references/phase4-testing.md`, Issues with no UI; `SKILL.md`, Spike issues | A spike writes no new specs: map each AC to the measure command, `findings.md` or the user's own test, and rerun one comparison from a fresh clone | The next spike need not improvise | applied |
 
 Considered and not proposed: an extra review of the measuring code before the findings are drafted
 (changes 1-3 target the same causes more cheaply).
 
 ## Skill changes applied
 
-None yet.
+All five, in `542a1d7`.
 
-## Status: DRAFT
+## Status: APPROVED
